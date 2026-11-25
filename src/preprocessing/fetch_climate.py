@@ -15,17 +15,25 @@ import requests
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
 COORDINATES_FILE = (
-    ROOT_DIR / "data" / "processed" / "district_coordinates.csv"
+    ROOT_DIR / "data" / "processed"
+    / "geoboundaries"
+    / "district_coordinates.csv"
 )
 
 RAW_CLIMATE_DIR = (
     ROOT_DIR / "data" / "raw" / "climate" / "nasa_power"
 )
 
-PROCESSED_DIR = ROOT_DIR / "data" / "processed"
+PROCESSED_DIR = (
+    ROOT_DIR / "data" / "processed"
+    / "climate"
+)
 
 RAW_CLIMATE_DIR.mkdir(parents=True, exist_ok=True)
-PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+PROCESSED_DIR.mkdir(
+    parents=True,
+    exist_ok=True
+)
 
 
 # --------------------------------------------------
@@ -53,17 +61,89 @@ SESSION = requests.Session()
 
 def load_districts():
 
-    districts = pd.read_csv(COORDINATES_FILE)
+    districts = pd.read_csv(
+        COORDINATES_FILE,
+        dtype={"boundary_id": str}
+    )
 
-    if len(districts) != 33:
-        raise ValueError("Expected 33 district locations.")
+    required_columns = [
+        "boundary_id",
+        "district_name",
+        "latitude",
+        "longitude"
+    ]
 
-    if districts["district_code"].duplicated().any():
-        raise ValueError("Duplicate district codes found.")
+    missing_columns = [
+        column
+        for column in required_columns
+        if column not in districts.columns
+    ]
+
+    if missing_columns:
+
+        raise ValueError(
+            f"Missing columns: {missing_columns}"
+        )
+
+    if districts.empty:
+
+        raise ValueError(
+            "No district coordinates available."
+        )
+
+    if districts[required_columns].isna().any().any():
+
+        raise ValueError(
+            "Missing district identifiers or coordinates."
+        )
+
+    if districts["boundary_id"].duplicated().any():
+
+        raise ValueError(
+            "Duplicate boundary identifiers."
+        )
+
+    if districts["district_name"].duplicated().any():
+
+        raise ValueError(
+            "Duplicate district names."
+        )
+
+    if not districts["latitude"].between(
+        -90, 90
+    ).all():
+
+        raise ValueError("Invalid latitude.")
+
+    if not districts["longitude"].between(
+        -180, 180
+    ).all():
+
+        raise ValueError("Invalid longitude.")
+
     districts["grid_lat"] = (
-    districts["latitude"] / 0.5).round() * 0.5
+        districts["latitude"] / 0.5
+    ).round() * 0.5
+
     districts["grid_lon"] = (
-    districts["longitude"] / 0.625).round() * 0.625
+        districts["longitude"] / 0.625
+    ).round() * 0.625
+
+    unique_grids = districts[
+        ["grid_lat", "grid_lon"]
+    ].drop_duplicates()
+
+    print("Districts loaded:", len(districts))
+
+    print(
+        "Unique nominal climate grids:",
+        len(unique_grids)
+    )
+
+    print(
+        "Potential redundant requests avoided:",
+        len(districts) - len(unique_grids)
+    )
 
     return districts
 
@@ -92,7 +172,7 @@ def validate_response(data):
 
 def fetch_district(district, start_date, end_date):
 
-    district_code = int(district["district_code"])
+    boundary_id = str(district["boundary_id"])
 
     grid_lat = float(district["grid_lat"])
     grid_lon = float(district["grid_lon"])
@@ -166,7 +246,7 @@ def fetch_district(district, start_date, end_date):
             if attempt == MAX_RETRIES:
 
                 raise RuntimeError(
-                    f"Download failed for {district_code}"
+                    f"Download failed for {boundary_id}"
                 ) from error
 
             time.sleep(5 * attempt)
@@ -235,8 +315,8 @@ def convert_to_dataframe(
     # Add district identification
     df.insert(
         0,
-        "district_code",
-        int(district["district_code"])
+        "boundary_id",
+        str(district["boundary_id"])
     )
 
     df.insert(
@@ -286,7 +366,7 @@ def main():
 
     else:
 
-        start_date = "19910101"
+        start_date = "20160101"
         end_date = "20251231"
 
         output_name = "nasa_power_daily.csv"
@@ -340,7 +420,7 @@ def main():
     )
 
     combined = combined.sort_values(
-        ["district_code", "date"]
+        ["boundary_id", "date"]
     )
 
     output_file = PROCESSED_DIR / output_name
@@ -358,7 +438,7 @@ def main():
 
     print(
         "Unique districts:",
-        combined["district_code"].nunique()
+        combined["boundary_id"].nunique()
     )
 
     print("First date:", combined["date"].min())
