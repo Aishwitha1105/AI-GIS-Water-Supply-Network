@@ -60,6 +60,10 @@ def load_districts():
 
     if districts["district_code"].duplicated().any():
         raise ValueError("Duplicate district codes found.")
+    districts["grid_lat"] = (
+    districts["latitude"] / 0.5).round() * 0.5
+    districts["grid_lon"] = (
+    districts["longitude"] / 0.625).round() * 0.625
 
     return districts
 
@@ -90,9 +94,11 @@ def fetch_district(district, start_date, end_date):
 
     district_code = int(district["district_code"])
 
+    grid_lat = float(district["grid_lat"])
+    grid_lon = float(district["grid_lon"])
     cache_file = RAW_CLIMATE_DIR / (
-        f"{district_code}_{start_date}_{end_date}.json"
-    )
+    f"grid_{grid_lat:.3f}_{grid_lon:.3f}_"
+    f"{start_date}_{end_date}.json")
 
     # Avoid downloading previously collected data
     if cache_file.exists():
@@ -110,8 +116,8 @@ def fetch_district(district, start_date, end_date):
     query = {
         "parameters": ",".join(PARAMETERS),
         "community": "AG",
-        "longitude": district["longitude"],
-        "latitude": district["latitude"],
+        "longitude": grid_lon,
+        "latitude": grid_lat,
         "start": start_date,
         "end": end_date,
         "format": "JSON",
@@ -244,6 +250,9 @@ def convert_to_dataframe(
 
     df["source"] = "NASA POWER"
     df["time_standard"] = "LST"
+    df["climate_grid_latitude"] = district["grid_lat"]
+    df["climate_grid_longitude"] = district["grid_lon"]
+    df["spatial_method"] = "Nearest nominal MERRA-2 grid point"
 
     return df
 
