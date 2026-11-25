@@ -1,0 +1,147 @@
+
+# ==========================================
+# 1. Environment variables and credentials
+# ==========================================
+
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+credentials.json
+secrets.json
+
+# ==========================================
+# 2. Python virtual environments and cache
+# ==========================================
+
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ==========================================
+# 3. Node.js dependencies
+# ==========================================
+
+node_modules/
+.npm/
+
+# ==========================================
+# 4. Datasets and generated data
+# ==========================================
+
+/data/raw/
+/data/processed/
+/data/simulated/
+/data/metadata/
+
+*.csv
+*.xlsx
+*.xls
+*.geojson
+*.shp
+*.shx
+*.dbf
+*.prj
+*.gpkg
+*.nc
+*.h5
+*.hdf5
+*.inp
+*.zip
+*.parquet
+
+# ==========================================
+# 5. Trained machine learning models
+# ==========================================
+
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.onnx
+/models/
+/checkpoints/
+
+# ==========================================
+# 6. Database files and backups
+# ==========================================
+
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
+*.bak
+/database/backups/
+/backups/
+
+# ==========================================
+# 7. Frontend build outputs
+# ==========================================
+
+dist/
+build/
+.vite/
+.next/
+out/
+coverage/
+
+# ==========================================
+# 8. Logs and temporary files
+# ==========================================
+
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+.cache/
+temp/
+tmp/
+
+# ==========================================
+# 9. Editor and operating system files
+# ==========================================
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# 10. User uploads and private information
+# ==========================================
+
+uploads/
+user_uploads/
+complaint_images/
+private/
+
+# ==========================================
+# 11. Generated reports and results
+# ==========================================
+
+reports/generated/
+outputs/
+results/
