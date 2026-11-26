@@ -247,7 +247,6 @@ def calculate_shortages(
     )
 
     if not data["_merge"].eq("both").all():
-
         raise ValueError(
             "Reference and PDA records do not match."
         )
@@ -258,15 +257,32 @@ def calculate_shortages(
         f"pda_{required_pressure}m"
     )
 
-    data["required_pressure_m"] = (
-        required_pressure
-    )
+    data["required_pressure_m"] = required_pressure
 
     data["time_hours"] = (
         data["time_seconds"] / 3600
     )
 
     data["is_simulated"] = True
+
+    # Validate demand values.
+
+    demand_columns = [
+        "required_demand_lps",
+        "delivered_demand_lps"
+    ]
+
+    if not np.isfinite(
+        data[demand_columns].to_numpy(dtype=float)
+    ).all():
+        raise ValueError(
+            "Non-finite demand values detected."
+        )
+
+    if (data["required_demand_lps"] < 0).any():
+        raise ValueError(
+            "Negative reference demand detected."
+        )
 
     data["has_consumer_demand"] = (
         data["required_demand_lps"]
@@ -289,28 +305,70 @@ def calculate_shortages(
     )
 
     if excessive_delivery.any():
-
         raise ValueError(
             "Delivered demand exceeds reference "
             "demand beyond numerical tolerance."
         )
 
     if negative_delivery.any():
-
         raise ValueError(
             "Negative delivered demand detected."
         )
 
-    data["unmet_demand_lps"] = (
-        data["raw_demand_difference_lps"]
-        .clip(lower=0)
+    # Calculate effective delivery.
+
+    data["effective_delivered_demand_lps"] = np.minimum(
+        data["required_demand_lps"],
+        data["delivered_demand_lps"].clip(lower=0)
+    )
+
+    # Correct differences within numerical tolerance.
+
+    within_tolerance = (
+        data["raw_demand_difference_lps"].abs()
+        <= DEMAND_TOLERANCE_LPS
     )
 
     data.loc[
-        data["unmet_demand_lps"]
-        <= DEMAND_TOLERANCE_LPS,
-        "unmet_demand_lps"
-    ] = 0.0
+        within_tolerance,
+        "effective_delivered_demand_lps"
+    ] = data.loc[
+        within_tolerance,
+        "required_demand_lps"
+    ]
+
+    # Calculate unmet demand.
+
+    data["unmet_demand_lps"] = (
+        data["required_demand_lps"]
+        - data["effective_delivered_demand_lps"]
+    )
+
+    # Preserve numerical adjustments.
+
+    data["numerical_adjustment_lps"] = (
+        data["effective_delivered_demand_lps"]
+        - data["delivered_demand_lps"]
+    )
+
+    # Validate demand accounting.
+
+    accounted_demand = (
+        data["effective_delivered_demand_lps"]
+        + data["unmet_demand_lps"]
+    )
+
+    if not np.allclose(
+        accounted_demand,
+        data["required_demand_lps"],
+        rtol=0,
+        atol=1e-9
+    ):
+        raise ValueError(
+            "Junction demand accounting failed."
+        )
+
+    # Calculate demand satisfaction.
 
     data["demand_satisfaction_pct"] = np.nan
 
@@ -319,10 +377,14 @@ def calculate_shortages(
     data.loc[
         mask, "demand_satisfaction_pct"
     ] = (
-        data.loc[mask, "delivered_demand_lps"]
+        data.loc[
+            mask, "effective_delivered_demand_lps"
+        ]
         / data.loc[mask, "required_demand_lps"]
         * 100
-    ).clip(lower=0, upper=100)
+    )
+
+    # Identify shortage and pressure conditions.
 
     data["has_shortage"] = (
         data["has_consumer_demand"]
@@ -348,9 +410,11 @@ def calculate_shortages(
     ).reset_index(drop=True)
 
 
+
 # --------------------------------------------------
 # 7. Create hourly shortage summary
 # --------------------------------------------------
+
 
 def create_hourly_summary(data):
 
@@ -364,8 +428,14 @@ def create_hourly_summary(data):
         delivered_demand_lps=(
             "delivered_demand_lps", "sum"
         ),
+        effective_delivered_demand_lps=(
+            "effective_delivered_demand_lps", "sum"
+        ),
         unmet_demand_lps=(
             "unmet_demand_lps", "sum"
+        ),
+        numerical_adjustment_lps=(
+            "numerical_adjustment_lps", "sum"
         ),
         affected_consumer_nodes=(
             "has_shortage", "sum"
@@ -396,38 +466,89 @@ def create_hourly_summary(data):
     ].replace(0, np.nan)
 
     hourly["demand_satisfaction_pct"] = (
-        hourly["delivered_demand_lps"]
+        hourly["effective_delivered_demand_lps"]
         / denominator * 100
-    ).clip(lower=0, upper=100)
+    )
+
+    hourly["demand_accounting_residual_lps"] = (
+        hourly["required_demand_lps"]
+        - hourly["effective_delivered_demand_lps"]
+        - hourly["unmet_demand_lps"]
+    )
+
+    if not np.allclose(
+        hourly["demand_accounting_residual_lps"],
+        0,
+        rtol=0,
+        atol=1e-8
+    ):
+
+        raise ValueError(
+            "Hourly demand accounting failed."
+        )
 
     return hourly.sort_values(
         "time_seconds"
     ).reset_index(drop=True)
-
-
 # --------------------------------------------------
 # 8. Estimate water volumes
 # --------------------------------------------------
 
+
 def add_interval_volumes(hourly):
 
     hourly = hourly.copy()
+
+    hourly = hourly.sort_values(
+        "time_seconds"
+    ).reset_index(drop=True)
+
+    if hourly["time_seconds"].duplicated().any():
+
+        raise ValueError(
+            "Duplicate reporting timestamps."
+        )
 
     hourly["interval_seconds"] = (
         hourly["time_seconds"].shift(-1)
         - hourly["time_seconds"]
     ).fillna(0)
 
+    if (hourly["interval_seconds"] < 0).any():
+
+        raise ValueError(
+            "Invalid reporting intervals."
+        )
+
     for name in [
         "required_demand",
         "delivered_demand",
-        "unmet_demand"
+        "effective_delivered_demand",
+        "unmet_demand",
+        "numerical_adjustment"
     ]:
 
         hourly[f"{name}_volume_m3"] = (
             hourly[f"{name}_lps"]
             * hourly["interval_seconds"]
             / 1000
+        )
+
+    hourly["volume_accounting_residual_m3"] = (
+        hourly["required_demand_volume_m3"]
+        - hourly["effective_delivered_demand_volume_m3"]
+        - hourly["unmet_demand_volume_m3"]
+    )
+
+    if not np.allclose(
+        hourly["volume_accounting_residual_m3"],
+        0,
+        rtol=0,
+        atol=1e-8
+    ):
+
+        raise ValueError(
+            "Volume demand accounting failed."
         )
 
     return hourly
@@ -515,6 +636,7 @@ def check_hydraulics(network, results):
 # 11. Evaluate scenario
 # --------------------------------------------------
 
+
 def evaluate_scenario(
     data, hourly, required_pressure,
     hydraulic_checks
@@ -524,19 +646,60 @@ def evaluate_scenario(
         hourly["required_demand_volume_m3"].sum()
     )
 
-    delivered_volume = float(
+    raw_delivered_volume = float(
         hourly["delivered_demand_volume_m3"].sum()
+    )
+
+    effective_delivered_volume = float(
+        hourly[
+            "effective_delivered_demand_volume_m3"
+        ].sum()
     )
 
     unmet_volume = float(
         hourly["unmet_demand_volume_m3"].sum()
     )
 
+    numerical_adjustment_volume = float(
+        hourly["numerical_adjustment_volume_m3"].sum()
+    )
+
+    volume_residual = (
+        required_volume
+        - effective_delivered_volume
+        - unmet_volume
+    )
+
+    if not np.isclose(
+        volume_residual,
+        0,
+        rtol=0,
+        atol=1e-6
+    ):
+
+        raise ValueError(
+            "Scenario volume accounting failed."
+        )
+
     satisfaction = (
-        delivered_volume / required_volume * 100
+        effective_delivered_volume
+        / required_volume * 100
         if required_volume > 0
         else None
     )
+
+    if satisfaction is not None:
+
+        if not -1e-9 <= satisfaction <= 100 + 1e-9:
+
+            raise ValueError(
+                "Invalid demand satisfaction."
+            )
+
+        # Remove floating-point boundary noise only.
+        satisfaction = float(
+            np.clip(satisfaction, 0, 100)
+        )
 
     summary = {
         "scenario_id": f"pda_{required_pressure}m",
@@ -547,7 +710,14 @@ def evaluate_scenario(
 
         "pressure_exponent": PRESSURE_EXPONENT,
 
+        "demand_tolerance_lps":
+            DEMAND_TOLERANCE_LPS,
+
         "reporting_timestamps": len(hourly),
+
+        "simulation_duration_hours": float(
+            hourly["interval_seconds"].sum() / 3600
+        ),
 
         "minimum_junction_pressure_m": float(
             data["pda_pressure_m"].min()
@@ -574,11 +744,26 @@ def evaluate_scenario(
         "estimated_required_volume_m3":
             required_volume,
 
+        "estimated_raw_delivered_volume_m3":
+            raw_delivered_volume,
+
         "estimated_delivered_volume_m3":
-            delivered_volume,
+            effective_delivered_volume,
 
         "estimated_unmet_volume_m3":
             unmet_volume,
+
+        "numerical_adjustment_volume_m3":
+            numerical_adjustment_volume,
+
+        "max_absolute_numerical_adjustment_lps":
+            float(
+                data["numerical_adjustment_lps"]
+                .abs().max()
+            ),
+
+        "volume_accounting_residual_m3":
+            volume_residual,
 
         "volume_weighted_satisfaction_pct":
             satisfaction,
