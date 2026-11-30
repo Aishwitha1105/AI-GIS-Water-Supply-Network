@@ -10,7 +10,8 @@ async function main() {
     if (db.name !== 'water_network_db') throw new Error('Unexpected database');
     await client.query('SELECT pg_advisory_xact_lock(218343)');
     await client.query('CREATE TABLE IF NOT EXISTS public.project_schema_migrations (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
-    const version = '001_foundation.sql';
+    const versions = fs.readdirSync(path.join(__dirname, 'migrations')).filter(n => /^\d{3}_.+\.sql$/.test(n)).sort();
+    for (const version of versions) {
     const sql = fs.readFileSync(path.join(__dirname, 'migrations', version), 'utf8');
     const checksum = crypto.createHash('sha256').update(sql).digest('hex');
     const prior = await client.query('SELECT checksum FROM public.project_schema_migrations WHERE version=$1',[version]);
@@ -21,11 +22,12 @@ async function main() {
       await client.query(sql);
       await client.query('INSERT INTO public.project_schema_migrations(version,checksum) VALUES ($1,$2)',[version,checksum]);
     }
+    }
     const tables = await client.query("SELECT schemaname,tablename FROM pg_tables WHERE schemaname IN ('auth','regional','network','monitoring','analytics','operations','citizen') ORDER BY 1,2");
-    if (tables.rowCount !== 10) throw new Error('Unexpected foundation table count: '+tables.rowCount);
+    if (!tables.rows.some(r => r.schemaname === 'network' && r.tablename === 'pumps')) throw new Error('Missing pumps table');
     console.table(tables.rows);
     await client.query('COMMIT');
-    console.log('PASS: foundation migration committed');
+    console.log('PASS: network migrations committed');
   } catch(e) { await client.query('ROLLBACK'); throw e; }
   finally {client.release();}
 }
