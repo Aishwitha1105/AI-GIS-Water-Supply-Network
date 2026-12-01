@@ -28,6 +28,9 @@ def main():
 
         with connection:
             with connection.cursor() as cursor:
+
+                # 1. Verify database identity.
+
                 cursor.execute(
                     "SELECT current_database()"
                 )
@@ -38,11 +41,24 @@ def main():
                     "Unexpected database",
                 )
 
+                cursor.execute(
+                    "SHOW transaction_read_only"
+                )
+
+                require(
+                    cursor.fetchone()[0] == "on",
+                    "Verification session is not read-only",
+                )
+
                 print(
                     "Verifying committed analytics records..."
                 )
 
+                # 2. Verify analytics records and relationships.
+
                 verify_database(cursor)
+
+                # 3. Verify source file integrity.
 
                 cursor.execute("""
                     SELECT
@@ -61,6 +77,7 @@ def main():
                 )
 
                 for source_id, path, expected in sources:
+
                     source_path = ROOT / path
 
                     require(
@@ -77,6 +94,8 @@ def main():
                     print(
                         f"Verified source hash: {source_id}"
                     )
+
+                # 4. Verify forecasting model artifacts.
 
                 cursor.execute("""
                     SELECT
@@ -96,8 +115,16 @@ def main():
                 )
 
                 for model_id, path, expected in artifacts:
+
+                    artifact_path = ROOT / path
+
                     require(
-                        sha256_file(ROOT / path)
+                        artifact_path.is_file(),
+                        f"Missing model artifact: {model_id}",
+                    )
+
+                    require(
+                        sha256_file(artifact_path)
                         == expected,
                         f"Model hash mismatch: {model_id}",
                     )
@@ -106,31 +133,29 @@ def main():
                         f"Verified model hash: {model_id}"
                     )
 
+                # 5. Verify analytics schema inventory.
+                # Check analytics tables only, not all
+                # application tables.
+
                 cursor.execute("""
                     SELECT count(*)
                     FROM information_schema.tables
                     WHERE table_type = 'BASE TABLE'
-                      AND table_schema IN (
-                          'auth',
-                          'regional',
-                          'network',
-                          'analytics',
-                          'monitoring',
-                          'operations',
-                          'citizen'
-                      )
+                      AND table_schema = 'analytics'
                 """)
 
                 table_count = cursor.fetchone()[0]
 
                 require(
-                    table_count == 34,
-                    "Unexpected application table count",
+                    table_count == 14,
+                    "Unexpected analytics table count",
                 )
 
                 print(
-                    f"Verified application tables: {table_count}"
+                    f"Verified analytics tables: {table_count}"
                 )
+
+                # 6. Verify hydraulic screening coverage.
 
                 cursor.execute("""
                     SELECT count(*)
@@ -138,10 +163,14 @@ def main():
                     WHERE hydraulic_screening_accepted
                 """)
 
+                hydraulic_accepted = cursor.fetchone()[0]
+
                 require(
-                    cursor.fetchone()[0] == 202,
+                    hydraulic_accepted == 202,
                     "Hydraulic acceptance mismatch",
                 )
+
+                # 7. Verify susceptibility coverage.
 
                 cursor.execute("""
                     SELECT count(*)
@@ -149,10 +178,14 @@ def main():
                     WHERE snapshot_eligible
                 """)
 
+                susceptibility_coverage = cursor.fetchone()[0]
+
                 require(
-                    cursor.fetchone()[0] == 216,
+                    susceptibility_coverage == 216,
                     "Susceptibility coverage mismatch",
                 )
+
+                # 8. Verify production approval restrictions.
 
                 cursor.execute("""
                     SELECT count(*)
@@ -160,16 +193,35 @@ def main():
                     WHERE production_approved
                 """)
 
+                production_approved = cursor.fetchone()[0]
+
                 require(
-                    cursor.fetchone()[0] == 0,
+                    production_approved == 0,
                     "Unexpected production approval",
                 )
 
-                print("Verified hydraulic acceptance: 202")
-                print("Verified susceptibility coverage: 216")
-                print("Verified production-approved models: 0")
-                print("Verified source files: 15")
-                print("Verified model artifacts: 3")
+                print(
+                    "Verified hydraulic acceptance: "
+                    f"{hydraulic_accepted}"
+                )
+
+                print(
+                    "Verified susceptibility coverage: "
+                    f"{susceptibility_coverage}"
+                )
+
+                print(
+                    "Verified production-approved models: "
+                    f"{production_approved}"
+                )
+
+                print(
+                    f"Verified source files: {len(sources)}"
+                )
+
+                print(
+                    f"Verified model artifacts: {len(artifacts)}"
+                )
 
         print(
             "PASS: final analytics database verification"

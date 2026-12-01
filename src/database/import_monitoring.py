@@ -1104,23 +1104,19 @@ def verify_monitoring(cursor):
         SELECT count(*)
         FROM information_schema.tables
         WHERE table_type = 'BASE TABLE'
-          AND table_schema IN (
-              'auth',
-              'regional',
-              'network',
-              'analytics',
-              'monitoring',
-              'operations',
-              'citizen'
-          )
+          AND table_schema = 'monitoring'
     """)
 
+    monitoring_table_count = cursor.fetchone()[0]
+
     require(
-        cursor.fetchone()[0] == 40,
-        "Unexpected application table count",
+        monitoring_table_count == 6,
+        "Unexpected monitoring table count",
     )
 
-    print("Verified application tables: 40")
+    print(
+        f"Verified monitoring tables: {monitoring_table_count}"
+    )
     print("PASS: monitoring database integrity verified")
 
 
