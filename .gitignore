@@ -89,9 +89,38 @@ node_modules/
 *.dump
 *.backup
 *.bak
+*.pgdump
+*.pgbackup
+
+*.sql.gz
+*.sql.zip
+*.sql.bak
+*.sql.dump
+*.dump.gz
+*.backup.gz
+
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+
 /database/backups/
 /backups/
+pgdata/
+postgres_data/
+database_dumps/
+database_exports/
 
+# Block SQL exports by default
+*.sql
+
+# Allow project database migration scripts
+!/backend/src/database/migrations/*.sql
 # ==========================================
 # 7. Frontend build outputs
 # ==========================================
