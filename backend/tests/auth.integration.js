@@ -1,0 +1,718 @@
+
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const readline = require("node:readline");
+const { Writable } = require("node:stream");
+const bcrypt = require("bcrypt");
+
+const config = require("../src/config/env");
+const pool = require("../src/config/db");
+
+const BASE_URL = "http://127.0.0.1:5000";
+
+const testEmail =
+    `auth-test-${crypto.randomUUID()}@example.com`;
+
+const testPassword = crypto
+    .randomBytes(24)
+    .toString("hex");
+
+let testUserId = null;
+let registrationAttempted = false;
+let passed = 0;
+
+function pass(name) {
+    passed++;
+    console.log(`PASS ${passed}: ${name}`);
+}
+
+async function request(
+    method,
+    path,
+    body = undefined,
+    token = undefined
+) {
+    const headers = {
+        Accept: "application/json"
+    };
+
+    if (body !== undefined) {
+        headers["Content-Type"] =
+            "application/json";
+    }
+
+    if (token) {
+        headers.Authorization =
+            `Bearer ${token}`;
+    }
+
+    const response = await fetch(
+        `${BASE_URL}${path}`,
+        {
+            method,
+            headers,
+            body: body === undefined
+                ? undefined
+                : JSON.stringify(body),
+            redirect: "error",
+            signal: AbortSignal.timeout(15000)
+        }
+    );
+
+    return {
+        status: response.status,
+        headers: response.headers,
+        body: await response.json()
+    };
+}
+
+function expectStatus(result, status) {
+    assert.ok(
+        result.status === status,
+        `Expected HTTP ${status}, received ${result.status}`
+    );
+}
+
+function expectError(result, status, code) {
+    expectStatus(result, status);
+
+    assert.ok(
+        result.body.success === false,
+        "Expected unsuccessful response"
+    );
+
+    assert.ok(
+        result.body.error?.code === code,
+        `Expected error code ${code}`
+    );
+}
+
+function checkPublicUser(user, expectedRole) {
+    assert.ok(user, "Missing user object");
+
+    assert.ok(
+        user.role_code === expectedRole,
+        "Unexpected user role"
+    );
+
+    assert.ok(
+        !Object.hasOwn(user, "password_hash"),
+        "Password hash exposed"
+    );
+
+    assert.ok(
+        !Object.hasOwn(user, "password"),
+        "Password exposed"
+    );
+
+    assert.ok(
+        typeof user.user_id === "string",
+        "User ID must be a string"
+    );
+}
+
+async function readAdminCredentials() {
+    if (
+        !process.stdin.isTTY ||
+        !process.stdout.isTTY
+    ) {
+        throw new Error(
+            "Interactive terminal required"
+        );
+    }
+
+    let muted = false;
+
+    const output = new Writable({
+        write(chunk, encoding, callback) {
+            if (!muted) {
+                process.stdout.write(
+                    chunk,
+                    encoding
+                );
+            }
+
+            callback();
+        }
+    });
+
+    const rl = readline.createInterface({
+        input: process.stdin,
+        output,
+        terminal: true,
+        historySize: 0
+    });
+
+    function question(prompt, hidden = false) {
+        return new Promise((resolve, reject) => {
+            const cancelled = () => {
+                reject(new Error("Input cancelled"));
+            };
+
+            rl.once("close", cancelled);
+
+            if (hidden) {
+                process.stdout.write(prompt);
+                muted = true;
+            }
+
+            rl.question(
+                hidden ? "" : prompt,
+                answer => {
+                    rl.removeListener(
+                        "close",
+                        cancelled
+                    );
+
+                    muted = false;
+
+                    if (hidden) {
+                        process.stdout.write("\n");
+                    }
+
+                    resolve(answer);
+                }
+            );
+        });
+    }
+
+    try {
+        const email = await question(
+            "Administrator email: "
+        );
+
+        const password = await question(
+            "Administrator password (hidden): ",
+            true
+        );
+
+        return { email, password };
+
+    } finally {
+        muted = false;
+        rl.close();
+    }
+}
+
+async function verifyDatabase() {
+    const result = await pool.query(`
+        SELECT current_database() AS name
+    `);
+
+    assert.ok(
+        result.rows[0].name ===
+            "water_network_db",
+        "Unexpected database"
+    );
+
+    const admin = await pool.query(`
+        SELECT user_id
+        FROM auth.users
+        WHERE role_code = 'admin'
+          AND active = true
+    `);
+
+    assert.ok(
+        admin.rowCount === 1,
+        "Expected exactly one active administrator"
+    );
+
+    assert.ok(
+    String(admin.rows[0].user_id) === "1",
+    "Original administrator identity mismatch"
+);
+
+return String(admin.rows[0].user_id);
+}
+
+async function runTests() {
+    const adminId = await verifyDatabase();
+
+    const initial = await request(
+        "GET",
+        "/api/auth/me"
+    );
+
+    expectError(
+        initial,
+        401,
+        "AUTHENTICATION_REQUIRED"
+    );
+
+    pass("Backend and database available");
+
+    const credentials =
+        await readAdminCredentials();
+
+    const adminLogin = await request(
+        "POST",
+        "/api/auth/login",
+        credentials
+    );
+
+    expectStatus(adminLogin, 200);
+
+    const adminData = adminLogin.body.data;
+
+    checkPublicUser(
+        adminData.user,
+        "admin"
+    );
+
+    assert.ok(
+        adminData.user.user_id === adminId,
+        "Administrator identity mismatch"
+    );
+
+    assert.ok(
+        typeof adminData.access_token === "string",
+        "Missing administrator access token"
+    );
+
+    pass("Administrator login successful");
+
+    const adminProfile = await request(
+        "GET",
+        "/api/auth/me",
+        undefined,
+        adminData.access_token
+    );
+
+    expectStatus(adminProfile, 200);
+
+    checkPublicUser(
+        adminProfile.body.data.user,
+        "admin"
+    );
+
+    assert.ok(
+        adminProfile.body.data.user.user_id === adminId,
+        "Administrator profile identity mismatch"
+    );
+
+    pass("Administrator JWT profile verified");
+
+    registrationAttempted = true;
+
+    const registration = await request(
+        "POST",
+        "/api/auth/register",
+        {
+            email: testEmail,
+            password: testPassword
+        }
+    );
+
+    expectStatus(registration, 201);
+
+    const citizen =
+        registration.body.data.user;
+
+    checkPublicUser(citizen, "citizen");
+
+    assert.ok(
+        citizen.email === testEmail,
+        "Registered email mismatch"
+    );
+
+    testUserId = citizen.user_id;
+
+    assert.ok(
+        citizen.active === true,
+        "Citizen account is inactive"
+    );
+
+    pass("Citizen registration successful");
+
+    const stored = await pool.query(`
+        SELECT
+            password_hash,
+            role_code,
+            active
+        FROM auth.users
+        WHERE user_id = $1
+          AND email = $2
+    `, [
+        testUserId,
+        testEmail
+    ]);
+
+    assert.ok(
+        stored.rowCount === 1,
+        "Registered account not found"
+    );
+
+    assert.ok(
+        stored.rows[0].role_code === "citizen",
+        "Incorrect stored role"
+    );
+
+    assert.ok(
+        stored.rows[0].password_hash !== testPassword,
+        "Plaintext password stored"
+    );
+
+    assert.ok(
+        bcrypt.getRounds(
+            stored.rows[0].password_hash
+        ) === config.auth.bcryptRounds,
+        "Incorrect bcrypt cost factor"
+    );
+
+    assert.ok(
+        await bcrypt.compare(
+            testPassword,
+            stored.rows[0].password_hash
+        ),
+        "Stored password hash verification failed"
+    );
+
+    pass("Citizen database and password hash verified");
+
+    const duplicate = await request(
+        "POST",
+        "/api/auth/register",
+        {
+            email: testEmail.toUpperCase(),
+            password: testPassword
+        }
+    );
+
+    expectError(
+        duplicate,
+        409,
+        "REGISTRATION_CONFLICT"
+    );
+
+    pass("Duplicate registration rejected");
+
+    const wrongPassword = await request(
+        "POST",
+        "/api/auth/login",
+        {
+            email: testEmail,
+            password: "IncorrectTestPassword123"
+        }
+    );
+
+    expectError(
+        wrongPassword,
+        401,
+        "INVALID_CREDENTIALS"
+    );
+
+    pass("Incorrect password rejected");
+
+    const citizenLogin = await request(
+        "POST",
+        "/api/auth/login",
+        {
+            email: testEmail,
+            password: testPassword
+        }
+    );
+
+    expectStatus(citizenLogin, 200);
+
+    checkPublicUser(
+        citizenLogin.body.data.user,
+        "citizen"
+    );
+
+    const citizenToken =
+        citizenLogin.body.data.access_token;
+
+    assert.ok(
+        typeof citizenToken === "string",
+        "Missing citizen access token"
+    );
+
+    pass("Citizen login successful");
+
+    const profile = await request(
+        "GET",
+        "/api/auth/me",
+        undefined,
+        citizenToken
+    );
+
+    expectStatus(profile, 200);
+
+    checkPublicUser(
+        profile.body.data.user,
+        "citizen"
+    );
+
+    assert.ok(
+        profile.body.data.user.user_id === testUserId,
+        "Citizen profile identity mismatch"
+    );
+
+    pass("Citizen JWT profile verified");
+
+    const changedRole = await pool.query(`
+        UPDATE auth.users
+        SET role_code = 'field_engineer'
+        WHERE user_id = $1
+          AND email = $2
+          AND role_code = 'citizen'
+    `, [
+        testUserId,
+        testEmail
+    ]);
+
+    assert.ok(
+        changedRole.rowCount === 1,
+        "Test role update failed"
+    );
+
+    const changedProfile = await request(
+        "GET",
+        "/api/auth/me",
+        undefined,
+        citizenToken
+    );
+
+    expectStatus(changedProfile, 200);
+
+    checkPublicUser(
+        changedProfile.body.data.user,
+        "field_engineer"
+    );
+
+    pass("Current database role recognized");
+
+    const disabled = await pool.query(`
+        UPDATE auth.users
+        SET active = false,
+            role_code = 'citizen'
+        WHERE user_id = $1
+          AND email = $2
+    `, [
+        testUserId,
+        testEmail
+    ]);
+
+    assert.ok(
+        disabled.rowCount === 1,
+        "Test account deactivation failed"
+    );
+
+    const inactiveLogin = await request(
+        "POST",
+        "/api/auth/login",
+        {
+            email: testEmail,
+            password: testPassword
+        }
+    );
+
+    expectError(
+        inactiveLogin,
+        401,
+        "INVALID_CREDENTIALS"
+    );
+
+    pass("Inactive account login rejected");
+
+    const inactiveProfile = await request(
+        "GET",
+        "/api/auth/me",
+        undefined,
+        citizenToken
+    );
+
+    expectError(
+        inactiveProfile,
+        401,
+        "ACCOUNT_UNAVAILABLE"
+    );
+
+    pass("Inactive account existing token rejected");
+
+    let limitReached = false;
+
+    for (let i = 0; i < 11; i++) {
+        const result = await request(
+            "POST",
+            "/api/auth/login",
+            {
+                email: testEmail,
+                password: "IncorrectTestPassword123"
+            }
+        );
+
+        if (result.status === 429) {
+            expectError(
+                result,
+                429,
+                "RATE_LIMIT_EXCEEDED"
+            );
+
+            assert.ok(
+                Number(
+                    result.headers.get("Retry-After")
+                ) > 0,
+                "Missing rate-limit retry duration"
+            );
+
+            limitReached = true;
+            break;
+        }
+
+        expectError(
+            result,
+            401,
+            "INVALID_CREDENTIALS"
+        );
+    }
+
+    assert.ok(
+        limitReached,
+        "HTTP rate limit was not enforced"
+    );
+
+    pass("HTTP login rate limit enforced");
+
+    let registrationLimitReached = false;
+
+    for (let i = 0; i < 6; i++) {
+        const result = await request(
+            "POST",
+            "/api/auth/register",
+            {
+                email: "invalid-email",
+                password: testPassword
+            }
+        );
+
+        if (result.status === 429) {
+            expectError(
+                result,
+                429,
+                "RATE_LIMIT_EXCEEDED"
+            );
+
+            assert.ok(
+                Number(
+                    result.headers.get("Retry-After")
+                ) > 0,
+                "Missing registration retry duration"
+            );
+
+            registrationLimitReached = true;
+            break;
+        }
+
+        expectError(
+            result,
+            400,
+            "INVALID_EMAIL"
+        );
+    }
+
+    assert.ok(
+        registrationLimitReached,
+        "Registration rate limit was not enforced"
+    );
+
+    pass("HTTP registration rate limit enforced");
+
+}
+
+async function cleanup() {
+    if (registrationAttempted) {
+        await pool.query(`
+            DELETE FROM auth.users
+            WHERE email = $1
+              AND role_code IN (
+                  'citizen',
+                  'field_engineer'
+              )
+        `, [
+            testEmail
+        ]);
+    }
+
+    const remaining = await pool.query(`
+        SELECT count(*)::integer AS count
+        FROM auth.users
+        WHERE email = $1
+    `, [
+        testEmail
+    ]);
+
+    assert.ok(
+        remaining.rows[0].count === 0,
+        "Temporary account cleanup failed"
+    );
+
+    console.log(
+        "PASS: temporary test account removed or absent"
+    );
+}
+
+async function main() {
+    try {
+        await runTests();
+
+        assert.ok(
+            passed === 14,
+            "Unexpected number of completed tests"
+        );
+
+    } catch (error) {
+        console.error(
+    "FAIL: integration testing stopped:",
+    error.name
+);
+
+console.error(
+    "Error code:",
+    error.code || "Not available"
+);
+
+console.error(
+    "Stack locations:",
+    String(error.stack || "")
+        .split("\n")
+        .filter(line => /^\s+at\s/.test(line))
+        .slice(0, 8)
+        .join("\n")
+);
+        process.exitCode = 1;
+
+    } finally {
+        try {
+            await cleanup();
+            await verifyDatabase();
+
+            console.log(
+                "PASS: original administrator remains active"
+            );
+
+        } catch (error) {
+            console.error(
+                "FAIL: cleanup or final verification:",
+                error.code || error.name
+            );
+
+            process.exitCode = 1;
+
+        } finally {
+            await pool.end();
+        }
+    }
+
+    console.log("\nINTEGRATION TEST SUMMARY");
+    console.log("Tests passed:", passed);
+    console.log("Tests expected: 14");
+
+    if (!process.exitCode && passed === 14) {
+        console.log(
+            "PASS: AUTHENTICATION INTEGRATION VERIFICATION"
+        );
+    }
+}
+
+main();
