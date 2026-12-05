@@ -16,7 +16,7 @@ const {
 } = require("./middleware/errorHandler");
 
 const authRoutes = require("./routes/authRoutes");
-
+const adminRoutes = require("./routes/adminRoutes");
 const app = express();
 
 app.disable("x-powered-by");
@@ -76,6 +76,7 @@ app.use(express.json({
 
 // Application routes
 app.use("/api/auth", authRoutes);
+app.use("/api/admin", adminRoutes);
 
 // Final error-handling middleware
 app.use(notFound);

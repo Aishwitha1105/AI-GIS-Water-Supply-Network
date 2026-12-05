@@ -4,8 +4,24 @@ const AppError = require("../utils/AppError");
 function createRateLimiter({
     windowMs,
     maxRequests,
-    maxEntries = 10000
+    maxEntries = 10000,
+    keyBy = "ip"
 }) {
+    if (
+        !Number.isSafeInteger(windowMs) ||
+        windowMs < 1 ||
+        windowMs > 2147483647 ||
+        !Number.isSafeInteger(maxRequests) ||
+        maxRequests < 1 ||
+        !Number.isSafeInteger(maxEntries) ||
+        maxEntries < 1 ||
+        !["ip", "user"].includes(keyBy)
+    ) {
+        throw new Error(
+            "Invalid rate limiter configuration"
+        );
+    }
+
     const entries = new Map();
 
     function cleanup(now) {
@@ -26,10 +42,32 @@ function createRateLimiter({
     return function rateLimiter(req, res, next) {
         const now = Date.now();
 
-        const key =
-            req.ip ||
-            req.socket.remoteAddress ||
-            "unknown";
+        let key;
+
+        if (keyBy === "user") {
+            const userId = req.user?.user_id;
+
+            if (
+                typeof userId !== "string" ||
+                !/^[1-9]\d{0,18}$/.test(userId) ||
+                BigInt(userId) > 9223372036854775807n
+            ) {
+                throw new AppError(
+                    "Authentication is required",
+                    401,
+                    "AUTHENTICATION_REQUIRED"
+                );
+            }
+
+            key = `user:${userId}`;
+
+        } else {
+            key = `ip:${
+                req.ip ||
+                req.socket?.remoteAddress ||
+                "unknown"
+            }`;
+        }
 
         let entry = entries.get(key);
 
@@ -45,9 +83,11 @@ function createRateLimiter({
                 res.setHeader("Retry-After", "60");
 
                 throw new AppError(
-                    "Authentication service is temporarily busy",
+                    "Request service is temporarily busy",
                     503,
-                    "AUTH_SERVICE_BUSY"
+                    keyBy === "ip"
+                        ? "AUTH_SERVICE_BUSY"
+                        : "RATE_LIMIT_SERVICE_BUSY"
                 );
             }
 
@@ -71,6 +111,11 @@ function createRateLimiter({
             String(maxRequests)
         );
 
+        res.setHeader(
+            "RateLimit-Reset",
+            String(retryAfter)
+        );
+
         if (entry.count >= maxRequests) {
             res.setHeader(
                 "RateLimit-Remaining",
@@ -83,7 +128,7 @@ function createRateLimiter({
             );
 
             throw new AppError(
-                "Too many authentication requests. Try again later.",
+                "Too many requests. Try again later.",
                 429,
                 "RATE_LIMIT_EXCEEDED"
             );
@@ -94,11 +139,6 @@ function createRateLimiter({
         res.setHeader(
             "RateLimit-Remaining",
             String(maxRequests - entry.count)
-        );
-
-        res.setHeader(
-            "RateLimit-Reset",
-            String(retryAfter)
         );
 
         next();

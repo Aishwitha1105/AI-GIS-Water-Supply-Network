@@ -715,7 +715,7 @@ def scalar(cursor, statement, params=None):
     return cursor.fetchone()[0]
 
 
-def verify_operations(cursor):
+def verify_operations(cursor,*,require_empty_application_tables=True,):
     for table, expected in EXPECTED.items():
         actual = table_count(cursor, table)
 
@@ -725,14 +725,30 @@ def verify_operations(cursor):
         )
 
         print(f"Verified {table}: {actual:,}")
+    if require_empty_application_tables:
+        for table in APPLICATION_TABLES:
+            require(
+                table_count(cursor, table) == 0,
+                f"Unexpected application records: {table}",
+            )
 
-    for table in APPLICATION_TABLES:
-        require(
-            table_count(cursor, table) == 0,
-            f"Unexpected application records: {table}",
+        print(
+            "PASS: application workflow tables remain empty"
         )
 
-    print("PASS: application workflow tables remain empty")
+    else:
+        print(
+            "Application workflow table record counts:"
+        )
+
+        for table in APPLICATION_TABLES:
+            actual = table_count(cursor, table)
+            print(f"  {table}: {actual:,}")
+
+        print(
+            "INFO: application workflow records permitted "
+            "during consolidated verification"
+        )
 
     for table, v1_count, v3_count in [
         ("operations.failure_events", 7, 1494),

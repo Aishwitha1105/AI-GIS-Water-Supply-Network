@@ -1,7 +1,13 @@
 
-"""Read-only verification of the initial application database.
+"""Read-only consolidated application database verification.
 
-Validates the database baseline after migrations 001-009.
+Validates database structure, migrations 001-009,
+historical reference datasets, analytics evidence,
+and existing evidence safeguards.
+
+Permits application workflow records while preserving
+historical dataset integrity checks.
+
 Does not insert, update, delete or regenerate any records.
 """
 
@@ -834,7 +840,12 @@ def main():
             verify_monitoring(cursor)
 
             print("\n=== 10. Operations and citizen services ===")
-            verify_operations(cursor)
+
+            verify_operations(
+                cursor,
+                require_empty_application_tables=False,
+            )
+
             verify_operations_artifacts(cursor)
 
             print("\n=== 11. Evidence safeguards ===")
