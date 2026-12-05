@@ -1,7 +1,7 @@
 
 """Read-only verification of the initial application database.
 
-Validates the frozen database baseline after migrations 001-008.
+Validates the database baseline after migrations 001-009.
 Does not insert, update, delete or regenerate any records.
 """
 
@@ -41,8 +41,8 @@ EXPECTED_MIGRATIONS = [
     "006_analytics_allocation.sql",
     "007_sensor_monitoring.sql",
     "008_operations_citizen_services.sql",
+    "009_auth_token_versioning.sql",
 ]
-
 EXPECTED_TABLES = {
     "auth": {
         "roles",
@@ -232,8 +232,10 @@ def verify_migrations(cursor):
 
         print(f"Verified migration checksum: {name}")
 
-    print("PASS: all eight migrations verified")
-
+    print(
+    f"PASS: all {len(EXPECTED_MIGRATIONS)} "
+    "migrations verified"
+)
 
 def verify_schema(cursor):
     cursor.execute("""
@@ -314,6 +316,7 @@ def verify_counts(cursor, schema, expected):
     return total
 
 
+
 def verify_authentication(cursor):
     cursor.execute("""
         SELECT role_code
@@ -348,10 +351,156 @@ def verify_authentication(cursor):
         "SELECT count(*) FROM auth.users",
     )
 
+    active_admins = scalar(cursor, """
+        SELECT count(*)
+        FROM auth.users
+        WHERE role_code = 'admin'
+          AND active IS TRUE
+    """)
+
+    require(
+        active_admins >= 1,
+        "No active administrator account",
+    )
+
     print("Verified authentication roles: 4")
     print(f"Existing authentication accounts: {users}")
+    print(f"Active administrators: {active_admins}")
     print("PASS: authentication role integrity")
 
+    # Verify token version column metadata.
+
+    cursor.execute("""
+        SELECT
+            data_type,
+            is_nullable,
+            column_default,
+            is_identity
+        FROM information_schema.columns
+        WHERE table_schema = 'auth'
+          AND table_name = 'users'
+          AND column_name = 'token_version'
+    """)
+
+    columns = cursor.fetchall()
+
+    require(
+        len(columns) == 1,
+        "Token version column missing or ambiguous",
+    )
+
+    require(
+        columns[0] == (
+            "integer",
+            "NO",
+            "1",
+            "NO",
+        ),
+        "Unexpected token version column definition",
+    )
+
+    print("PASS: token version column verified")
+
+    # Verify the positive token version constraint.
+
+    cursor.execute("""
+        SELECT
+            contype,
+            convalidated,
+            pg_get_constraintdef(oid)
+        FROM pg_constraint
+        WHERE conrelid = 'auth.users'::regclass
+          AND conname = 'users_token_version_positive'
+    """)
+
+    constraints = cursor.fetchall()
+
+    require(
+        len(constraints) == 1,
+        "Token version constraint missing",
+    )
+
+    constraint_type, validated, definition = (
+        constraints[0]
+    )
+
+    require(
+        constraint_type == "c"
+        and validated is True,
+        "Token version constraint is invalid",
+    )
+
+    normalized = re.sub(
+        r"[\s()]",
+        "",
+        definition,
+    ).lower()
+
+    require(
+        normalized == "checktoken_version>=1",
+        "Unexpected token version constraint definition",
+    )
+
+    print("PASS: positive token version constraint verified")
+
+    # Verify trigger identity, event and function binding.
+
+    cursor.execute("""
+        SELECT
+            t.tgenabled,
+            t.tgtype,
+            n.nspname,
+            p.proname,
+            p.pronargs,
+            t.tgqual IS NULL
+        FROM pg_trigger t
+        JOIN pg_proc p
+          ON p.oid = t.tgfoid
+        JOIN pg_namespace n
+          ON n.oid = p.pronamespace
+        WHERE t.tgrelid = 'auth.users'::regclass
+          AND t.tgname = 'users_enforce_token_version'
+          AND NOT t.tgisinternal
+    """)
+
+    triggers = cursor.fetchall()
+
+    require(
+        len(triggers) == 1,
+        "Token version trigger missing or ambiguous",
+    )
+
+    require(
+        triggers[0] == (
+            "O",
+            19,
+            "auth",
+            "enforce_token_version",
+            0,
+            True,
+        ),
+        "Unexpected token version trigger configuration",
+    )
+
+    print("PASS: enabled token version trigger verified")
+
+    # Verify existing account version values.
+
+    invalid_versions = scalar(cursor, """
+        SELECT count(*)
+        FROM auth.users
+        WHERE token_version IS NULL
+           OR token_version < 1
+    """)
+
+    require(
+        invalid_versions == 0,
+        "Invalid account token versions found",
+    )
+
+    print(f"Valid account token versions: {users}")
+    print("PASS: account token version integrity")
+    print("PASS: authentication security safeguards")
 
 def verify_constraints(cursor):
     cursor.execute("""
@@ -695,10 +844,10 @@ def main():
 
         print("\n" + "=" * 60)
         print("PASS: FINAL CONSOLIDATED DATABASE VERIFICATION")
-        print("Applied migrations: 8")
+        print(f"Applied migrations: {len(EXPECTED_MIGRATIONS)}")
         print("Application schemas: 7")
         print("Application tables: 57")
-        print("Database verification milestones: 8/8")
+        print("Consolidated verification sections: 11/11")
         print("Database records modified: 0")
         print("Production approval: NOT ESTABLISHED")
         print("=" * 60)

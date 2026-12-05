@@ -15,10 +15,16 @@ const authorize = require(
     "../src/middleware/authorize"
 );
 
-function signTestToken(overrides = {}) {
+
+function signTestToken(
+    overrides = {},
+    claims = {}
+) {
     return jwt.sign(
         {
-            token_type: "access"
+            token_type: "access",
+            token_version: 1,
+            ...claims
         },
         config.auth.jwtSecret,
         {
@@ -33,14 +39,18 @@ function signTestToken(overrides = {}) {
     );
 }
 
+
 test("Create and verify valid access token", () => {
     const token = createAccessToken({
-        user_id: "1"
+        user_id: "1",
+        token_version: 1
     });
 
     const result = verifyAccessToken(token);
 
     assert.equal(result.userId, "1");
+    assert.equal(result.tokenVersion, 1);
+
     assert.equal(
         typeof result.tokenId,
         "string"
@@ -50,6 +60,7 @@ test("Create and verify valid access token", () => {
 test("Token contains no password or role", () => {
     const token = createAccessToken({
         user_id: "1",
+        token_version: 1,
         role_code: "admin",
         password_hash: "test-placeholder"
     });
@@ -59,7 +70,9 @@ test("Token contains no password or role", () => {
     assert.equal(payload.role_code, undefined);
     assert.equal(payload.password_hash, undefined);
     assert.equal(payload.email, undefined);
+    assert.equal(payload.token_version, 1);
 });
+
 
 test("Reject malformed token", () => {
     assert.throws(
@@ -79,16 +92,21 @@ test("Reject expired token", () => {
     );
 });
 
+
 test("Reject incorrect token signature", () => {
     const token = jwt.sign(
-        { token_type: "access" },
+        {
+            token_type: "access",
+            token_version: 1
+        },
         crypto.randomBytes(64).toString("hex"),
         {
             algorithm: "HS256",
             subject: "1",
             issuer: config.auth.jwtIssuer,
             audience: config.auth.jwtAudience,
-            expiresIn: "30m"
+            expiresIn: "30m",
+            jwtid: crypto.randomUUID()
         }
     );
 
@@ -219,5 +237,107 @@ test("Reject unknown authorization role", () => {
 test("Reject empty authorization configuration", () => {
     assert.throws(
         () => authorize()
+    );
+});
+
+test("Preserve current account token version", () => {
+    const token = createAccessToken({
+        user_id: "1",
+        token_version: 7
+    });
+
+    const result = verifyAccessToken(token);
+
+    assert.equal(result.tokenVersion, 7);
+});
+
+test("Reject token without version claim", () => {
+    const token = jwt.sign(
+        {
+            token_type: "access"
+        },
+        config.auth.jwtSecret,
+        {
+            algorithm: "HS256",
+            subject: "1",
+            issuer: config.auth.jwtIssuer,
+            audience: config.auth.jwtAudience,
+            expiresIn: "30m",
+            jwtid: crypto.randomUUID()
+        }
+    );
+
+    assert.throws(
+        () => verifyAccessToken(token),
+        { code: "INVALID_TOKEN" }
+    );
+});
+
+const invalidVersions = [
+    ["zero", 0],
+    ["negative", -1],
+    ["fractional", 1.5],
+    ["string", "1"],
+    ["null", null],
+    ["boolean", true],
+    ["out-of-range", 2147483648]
+];
+
+for (const [label, value] of invalidVersions) {
+    test(`Reject ${label} token version claim`, () => {
+        const token = signTestToken(
+            {},
+            {
+                token_version: value
+            }
+        );
+
+        assert.throws(
+            () => verifyAccessToken(token),
+            { code: "INVALID_TOKEN" }
+        );
+    });
+
+    test(`Reject ${label} account version during signing`, () => {
+        assert.throws(
+            () => createAccessToken({
+                user_id: "1",
+                token_version: value
+            }),
+            /Invalid account token version/
+        );
+    });
+}
+
+test("Reject missing account version during signing", () => {
+    assert.throws(
+        () => createAccessToken({
+            user_id: "1"
+        }),
+        /Invalid account token version/
+    );
+});
+
+test("Accept maximum supported token version", () => {
+    const token = createAccessToken({
+        user_id: "1",
+        token_version: 2147483647
+    });
+
+    const result = verifyAccessToken(token);
+
+    assert.equal(
+        result.tokenVersion,
+        2147483647
+    );
+});
+
+test("Reject invalid account identity during signing", () => {
+    assert.throws(
+        () => createAccessToken({
+            user_id: "invalid-user",
+            token_version: 1
+        }),
+        /Invalid user identity/
     );
 });

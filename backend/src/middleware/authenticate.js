@@ -44,7 +44,8 @@ async function authenticate(req, res, next) {
             email,
             role_code,
             active,
-            created_at
+            created_at,
+            token_version
         FROM auth.users
         WHERE user_id = $1
     `, [
@@ -62,9 +63,20 @@ async function authenticate(req, res, next) {
         );
     }
 
-    req.user = Object.freeze(
-        result.rows[0]
-    );
+    const user = result.rows[0];
+
+    if (
+        user.token_version !==
+        identity.tokenVersion
+    ) {
+        throw new AppError(
+            "Session is no longer valid. Please log in again.",
+            401,
+            "TOKEN_REVOKED"
+        );
+    }
+
+    req.user = Object.freeze(user);
 
     next();
 }

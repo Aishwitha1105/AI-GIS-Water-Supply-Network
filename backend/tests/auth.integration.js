@@ -16,7 +16,12 @@ const testEmail =
 const testPassword = crypto
     .randomBytes(24)
     .toString("hex");
+const changedTestEmail =
+    `auth-test-${crypto.randomUUID()}@example.com`;
 
+const changedTestPassword = crypto
+    .randomBytes(24)
+    .toString("hex");
 let testUserId = null;
 let registrationAttempted = false;
 let passed = 0;
@@ -450,53 +455,184 @@ async function runTests() {
 
     pass("Citizen JWT profile verified");
 
-    const changedRole = await pool.query(`
+
+    async function updateTestAccount(
+        sql,
+        parameters,
+        expectedVersion
+    ) {
+        const result = await pool.query(
+            sql,
+            parameters
+        );
+
+        assert.equal(
+            result.rowCount,
+            1,
+            "Temporary account update failed"
+        );
+
+        assert.equal(
+            result.rows[0].token_version,
+            expectedVersion,
+            "Unexpected account token version"
+        );
+    }
+
+    async function expectRevoked(token) {
+        const result = await request(
+            "GET",
+            "/api/auth/me",
+            undefined,
+            token
+        );
+
+        expectError(
+            result,
+            401,
+            "TOKEN_REVOKED"
+        );
+    }
+
+    async function freshLogin(
+        email,
+        password,
+        expectedRole
+    ) {
+        const result = await request(
+            "POST",
+            "/api/auth/login",
+            { email, password }
+        );
+
+        expectStatus(result, 200);
+
+        checkPublicUser(
+            result.body.data.user,
+            expectedRole
+        );
+
+        assert.equal(
+            result.body.data.user.user_id,
+            testUserId
+        );
+
+        const token =
+            result.body.data.access_token;
+
+        assert.equal(typeof token, "string");
+
+        const currentProfile = await request(
+            "GET",
+            "/api/auth/me",
+            undefined,
+            token
+        );
+
+        expectStatus(currentProfile, 200);
+
+        checkPublicUser(
+            currentProfile.body.data.user,
+            expectedRole
+        );
+
+        assert.equal(
+            currentProfile.body.data.user.user_id,
+            testUserId
+        );
+
+        return token;
+    }
+
+    // Verify the initial account version.
+
+    const initialVersion = await pool.query(`
+        SELECT token_version
+        FROM auth.users
+        WHERE user_id = $1
+          AND email = $2
+    `, [testUserId, testEmail]);
+
+    assert.equal(initialVersion.rowCount, 1);
+
+    assert.equal(
+        initialVersion.rows[0].token_version,
+        1
+    );
+
+    pass("Initial account token version verified");
+
+    // A no-op update must not revoke a token.
+
+    await updateTestAccount(`
         UPDATE auth.users
-        SET role_code = 'field_engineer'
+        SET role_code = role_code
         WHERE user_id = $1
           AND email = $2
           AND role_code = 'citizen'
-    `, [
-        testUserId,
-        testEmail
-    ]);
+        RETURNING token_version
+    `, [testUserId, testEmail], 1);
 
-    assert.ok(
-        changedRole.rowCount === 1,
-        "Test role update failed"
-    );
-
-    const changedProfile = await request(
+    const unchangedProfile = await request(
         "GET",
         "/api/auth/me",
         undefined,
         citizenToken
     );
 
-    expectStatus(changedProfile, 200);
+    expectStatus(unchangedProfile, 200);
 
-    checkPublicUser(
-        changedProfile.body.data.user,
+    pass("Unchanged account update preserves token");
+
+    // Direct version manipulation must be rejected.
+
+    await assert.rejects(
+        pool.query(`
+            UPDATE auth.users
+            SET token_version = token_version + 1
+            WHERE user_id = $1
+              AND email = $2
+              AND role_code = 'citizen'
+        `, [testUserId, testEmail]),
+        { code: "23514" }
+    );
+
+    pass("Direct token version override rejected");
+
+    // Role change: version 1 -> 2.
+
+    await updateTestAccount(`
+        UPDATE auth.users
+        SET role_code = 'field_engineer'
+        WHERE user_id = $1
+          AND email = $2
+          AND role_code = 'citizen'
+        RETURNING token_version
+    `, [testUserId, testEmail], 2);
+
+    await expectRevoked(citizenToken);
+
+    pass("Role change revokes existing token");
+
+    const engineerToken = await freshLogin(
+        testEmail,
+        testPassword,
         "field_engineer"
     );
 
-    pass("Current database role recognized");
+    pass("Fresh login recognizes updated role");
 
-    const disabled = await pool.query(`
+    // Deactivation: version 2 -> 3.
+
+    await updateTestAccount(`
         UPDATE auth.users
-        SET active = false,
-            role_code = 'citizen'
+        SET active = false
         WHERE user_id = $1
           AND email = $2
-    `, [
-        testUserId,
-        testEmail
-    ]);
-
-    assert.ok(
-        disabled.rowCount === 1,
-        "Test account deactivation failed"
-    );
+          AND role_code = 'field_engineer'
+          AND active = true
+        RETURNING token_version
+    `, [testUserId, testEmail], 3);
 
     const inactiveLogin = await request(
         "POST",
@@ -519,7 +655,7 @@ async function runTests() {
         "GET",
         "/api/auth/me",
         undefined,
-        citizenToken
+        engineerToken
     );
 
     expectError(
@@ -529,6 +665,154 @@ async function runTests() {
     );
 
     pass("Inactive account existing token rejected");
+
+    // Reactivation: version 3 -> 4.
+
+    await updateTestAccount(`
+        UPDATE auth.users
+        SET active = true
+        WHERE user_id = $1
+          AND email = $2
+          AND role_code = 'field_engineer'
+          AND active = false
+        RETURNING token_version
+    `, [testUserId, testEmail], 4);
+
+    await expectRevoked(engineerToken);
+    await expectRevoked(citizenToken);
+
+    pass("Reactivation does not restore old tokens");
+
+    const reactivatedToken = await freshLogin(
+        testEmail,
+        testPassword,
+        "field_engineer"
+    );
+
+    pass("Reactivated account accepts fresh login");
+
+    // Password change: version 4 -> 5.
+
+    const changedHash = await bcrypt.hash(
+        changedTestPassword,
+        config.auth.bcryptRounds
+    );
+
+    await updateTestAccount(`
+        UPDATE auth.users
+        SET password_hash = $3
+        WHERE user_id = $1
+          AND email = $2
+          AND role_code = 'field_engineer'
+        RETURNING token_version
+    `, [
+        testUserId,
+        testEmail,
+        changedHash
+    ], 5);
+
+    await expectRevoked(reactivatedToken);
+
+    pass("Password change revokes existing token");
+
+    const oldPasswordLogin = await request(
+        "POST",
+        "/api/auth/login",
+        {
+            email: testEmail,
+            password: testPassword
+        }
+    );
+
+    expectError(
+        oldPasswordLogin,
+        401,
+        "INVALID_CREDENTIALS"
+    );
+
+    pass("Previous password rejected");
+
+    const passwordChangedToken = await freshLogin(
+        testEmail,
+        changedTestPassword,
+        "field_engineer"
+    );
+
+    pass("New password accepts fresh login");
+
+    // Email change: version 5 -> 6.
+
+    await updateTestAccount(`
+        UPDATE auth.users
+        SET email = $3
+        WHERE user_id = $1
+          AND email = $2
+          AND role_code = 'field_engineer'
+        RETURNING token_version
+    `, [
+        testUserId,
+        testEmail,
+        changedTestEmail
+    ], 6);
+
+    await expectRevoked(passwordChangedToken);
+
+    pass("Email change revokes existing token");
+
+    const emailChangedToken = await freshLogin(
+        changedTestEmail,
+        changedTestPassword,
+        "field_engineer"
+    );
+
+    const updatedEmailProfile = await request(
+        "GET",
+        "/api/auth/me",
+        undefined,
+        emailChangedToken
+    );
+
+    expectStatus(updatedEmailProfile, 200);
+
+    assert.equal(
+        updatedEmailProfile.body.data.user.email,
+        changedTestEmail
+    );
+
+    pass("Updated email accepts fresh login");
+
+    // Multiple security changes in one update
+    // must increment the version exactly once.
+
+    await updateTestAccount(`
+        UPDATE auth.users
+        SET active = false,
+            role_code = 'citizen'
+        WHERE user_id = $1
+          AND email = $2
+          AND role_code = 'field_engineer'
+          AND active = true
+        RETURNING token_version
+    `, [
+        testUserId,
+        changedTestEmail
+    ], 7);
+
+    const finalInactiveProfile = await request(
+        "GET",
+        "/api/auth/me",
+        undefined,
+        emailChangedToken
+    );
+
+    expectError(
+        finalInactiveProfile,
+        401,
+        "ACCOUNT_UNAVAILABLE"
+    );
+
+    pass("Combined security update increments version once");
+
 
     let limitReached = false;
 
@@ -620,30 +904,41 @@ async function runTests() {
 
 }
 
+
 async function cleanup() {
     if (registrationAttempted) {
         await pool.query(`
             DELETE FROM auth.users
-            WHERE email = $1
+            WHERE email IN ($1, $2)
               AND role_code IN (
                   'citizen',
                   'field_engineer'
               )
+              AND (
+                  $3::bigint IS NULL
+                  OR user_id = $3::bigint
+              )
         `, [
-            testEmail
+            testEmail,
+            changedTestEmail,
+            testUserId
         ]);
     }
 
     const remaining = await pool.query(`
         SELECT count(*)::integer AS count
         FROM auth.users
-        WHERE email = $1
+        WHERE email IN ($1, $2)
+           OR user_id = $3::bigint
     `, [
-        testEmail
+        testEmail,
+        changedTestEmail,
+        testUserId
     ]);
 
-    assert.ok(
-        remaining.rows[0].count === 0,
+    assert.equal(
+        remaining.rows[0].count,
+        0,
         "Temporary account cleanup failed"
     );
 
@@ -651,13 +946,12 @@ async function cleanup() {
         "PASS: temporary test account removed or absent"
     );
 }
-
 async function main() {
     try {
         await runTests();
 
         assert.ok(
-            passed === 14,
+            passed === 26,
             "Unexpected number of completed tests"
         );
 
@@ -706,9 +1000,9 @@ console.error(
 
     console.log("\nINTEGRATION TEST SUMMARY");
     console.log("Tests passed:", passed);
-    console.log("Tests expected: 14");
+    console.log("Tests expected: 26");
 
-    if (!process.exitCode && passed === 14) {
+    if (!process.exitCode && passed === 26) {
         console.log(
             "PASS: AUTHENTICATION INTEGRATION VERIFICATION"
         );

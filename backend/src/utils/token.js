@@ -13,6 +13,14 @@ function validUserId(value) {
     );
 }
 
+function validTokenVersion(value) {
+    return (
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= 2147483647
+    );
+}
+
 function createAccessToken(user) {
     const userId = String(user.user_id);
 
@@ -20,9 +28,14 @@ function createAccessToken(user) {
         throw new Error("Invalid user identity");
     }
 
+    if (!validTokenVersion(user.token_version)) {
+        throw new Error("Invalid account token version");
+    }
+
     return jwt.sign(
         {
-            token_type: "access"
+            token_type: "access",
+            token_version: user.token_version
         },
         config.auth.jwtSecret,
         {
@@ -67,6 +80,7 @@ function verifyAccessToken(token) {
             payload === null ||
             payload.token_type !== "access" ||
             !validUserId(payload.sub) ||
+            !validTokenVersion(payload.token_version) ||
             !Number.isInteger(payload.exp) ||
             !Number.isInteger(payload.iat) ||
             payload.exp <= payload.iat ||
@@ -79,7 +93,8 @@ function verifyAccessToken(token) {
 
         return {
             userId: payload.sub,
-            tokenId: payload.jti
+            tokenId: payload.jti,
+            tokenVersion: payload.token_version
         };
 
     } catch (error) {

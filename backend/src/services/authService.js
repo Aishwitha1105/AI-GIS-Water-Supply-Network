@@ -143,18 +143,19 @@ async function login(body) {
     const dummyHash = await getDummyHash();
 
     const result = await pool.query(`
-        SELECT
-            user_id,
-            email,
-            password_hash,
-            role_code,
-            active,
-            created_at
-        FROM auth.users
-        WHERE email = $1
-    `, [
-        email
-    ]);
+    SELECT
+        user_id,
+        email,
+        password_hash,
+        role_code,
+        active,
+        created_at,
+        token_version
+    FROM auth.users
+    WHERE email = $1
+`, [
+    email
+]);
 
     const user = result.rows[0];
 
