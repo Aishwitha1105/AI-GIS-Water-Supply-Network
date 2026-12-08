@@ -17,6 +17,7 @@ const {
 
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const networkRoutes = require("./routes/networkRoutes");
 const app = express();
 
 app.disable("x-powered-by");
@@ -77,7 +78,7 @@ app.use(express.json({
 // Application routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
-
+app.use("/api/network", networkRoutes);
 // Final error-handling middleware
 app.use(notFound);
 app.use(errorHandler);
