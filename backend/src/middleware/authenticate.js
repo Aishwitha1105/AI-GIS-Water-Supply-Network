@@ -37,10 +37,11 @@ async function authenticate(req, res, next) {
     const identity = verifyAccessToken(
         match[1]
     );
-
     const result = await pool.query(`
         SELECT
             user_id,
+            first_name,
+            last_name,
             email,
             role_code,
             active,

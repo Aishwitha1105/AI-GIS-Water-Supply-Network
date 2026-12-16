@@ -9,6 +9,10 @@ const {
     validatePassword
 } = require("./password");
 
+const {
+    validateUserNames
+} = require("./nameValidation");
+
 const VALID_ROLES = Object.freeze([
     "admin",
     "municipality_officer",
@@ -205,6 +209,8 @@ function validateListQuery(query) {
 
 function validateStaffCreation(body) {
     validateObject(body, [
+        "first_name",
+        "last_name",
         "email",
         "password",
         "role_code"
@@ -224,7 +230,14 @@ function validateStaffCreation(body) {
         );
     }
 
+    const names = validateUserNames(
+        body.first_name,
+        body.last_name
+    );
+
     return {
+        first_name: names.first_name,
+        last_name: names.last_name,
         email,
         password,
         role_code: body.role_code

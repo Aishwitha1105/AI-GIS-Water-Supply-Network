@@ -13,6 +13,11 @@ const {
     hashPassword
 } = require("../src/utils/password");
 
+const {
+    validateFirstName,
+    validateLastName
+} = require("../src/utils/nameValidation");
+
 let muted = false;
 
 const output = new Writable({
@@ -103,6 +108,20 @@ async function createAdmin() {
             "Passwords are hidden and will not be logged."
         );
 
+        const firstName = validateFirstName(
+            await question(
+                rl,
+                "Administrator first name: "
+            )
+        );
+
+        const lastName = validateLastName(
+            await question(
+                rl,
+                "Administrator last name (optional): "
+            )
+        );
+
         const email = normalizeEmail(
             await question(
                 rl,
@@ -169,18 +188,22 @@ async function createAdmin() {
 
         const result = await client.query(`
             INSERT INTO auth.users (
+                first_name,
+                last_name,
                 email,
                 password_hash,
                 role_code,
                 active
             )
-            VALUES ($1, $2, 'admin', true)
+            VALUES ($1, $2, $3, $4, 'admin', true)
             RETURNING
                 user_id,
                 role_code,
                 active,
                 created_at
         `, [
+            firstName,
+            lastName,
             email,
             passwordHash
         ]);

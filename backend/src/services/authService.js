@@ -6,7 +6,9 @@ const AppError = require("../utils/AppError");
 const {
     normalizeEmail
 } = require("../utils/email");
-
+const {
+    validateUserNames
+} = require("../utils/nameValidation");
 const {
     validatePassword,
     hashPassword,
@@ -38,14 +40,19 @@ function getDummyHash() {
 function publicUser(user) {
     return {
         user_id: String(user.user_id),
+        first_name: user.first_name,
+        last_name: user.last_name,
         email: user.email,
         role_code: user.role_code,
         active: user.active,
         created_at: user.created_at
     };
 }
-
-function validateCredentialsBody(body) {
+function validateRequestBody(
+    body,
+    allowedFields,
+    unexpectedFieldsMessage
+) {
     if (
         !body ||
         typeof body !== "object" ||
@@ -58,26 +65,55 @@ function validateCredentialsBody(body) {
         );
     }
 
-    const allowedFields = new Set([
-        "email",
-        "password"
-    ]);
+    const allowed = new Set(allowedFields);
 
     if (
         Object.keys(body).some(
-            key => !allowedFields.has(key)
+            key => !allowed.has(key)
         )
     ) {
         throw new AppError(
-            "Only email and password are accepted",
+            unexpectedFieldsMessage,
             400,
             "UNEXPECTED_FIELDS"
         );
     }
 }
 
+function validateCredentialsBody(body) {
+    validateRequestBody(
+        body,
+        [
+            "email",
+            "password"
+        ],
+        "Only email and password are accepted"
+    );
+}
+
+function validateRegistrationBody(body) {
+    validateRequestBody(
+        body,
+        [
+            "first_name",
+            "last_name",
+            "email",
+            "password"
+        ],
+        "Only first name, last name, email and password are accepted"
+    );
+}
+
 async function registerCitizen(body) {
-    validateCredentialsBody(body);
+    validateRegistrationBody(body);
+
+    const {
+        first_name,
+        last_name
+    } = validateUserNames(
+        body.first_name,
+        body.last_name
+    );
 
     const email = normalizeEmail(body.email);
     const password = validatePassword(body.password);
@@ -89,24 +125,31 @@ async function registerCitizen(body) {
     try {
         const result = await pool.query(`
             INSERT INTO auth.users (
+                first_name,
+                last_name,
                 email,
                 password_hash,
                 role_code,
                 active
             )
-            VALUES ($1, $2, 'citizen', true)
+            VALUES ($1, $2, $3, $4, 'citizen', true)
             RETURNING
                 user_id,
+                first_name,
+                last_name,
                 email,
                 role_code,
                 active,
                 created_at
         `, [
+            first_name,
+            last_name,
             email,
             passwordHash
         ]);
+        const user = result.rows[0];
 
-        return publicUser(result.rows[0]);
+        return publicUser(user);
 
     } catch (error) {
         if (error.code === "23505") {
@@ -143,19 +186,21 @@ async function login(body) {
     const dummyHash = await getDummyHash();
 
     const result = await pool.query(`
-    SELECT
-        user_id,
-        email,
-        password_hash,
-        role_code,
-        active,
-        created_at,
-        token_version
-    FROM auth.users
-    WHERE email = $1
-`, [
-    email
-]);
+        SELECT
+            user_id,
+            first_name,
+            last_name,
+            email,
+            password_hash,
+            role_code,
+            active,
+            created_at,
+            token_version
+        FROM auth.users
+        WHERE email = $1
+    `, [
+        email
+    ]);
 
     const user = result.rows[0];
 

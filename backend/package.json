@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test tests/adminValidation.test.js tests/password.test.js tests/rateLimit.test.js tests/token.test.js tests/networkValidation.test.js"
+    "test": "node --test tests/adminValidation.test.js tests/password.test.js tests/rateLimit.test.js tests/token.test.js tests/networkValidation.test.js tests/nameValidation.test.js"
   },
   "keywords": [],
   "author": "",

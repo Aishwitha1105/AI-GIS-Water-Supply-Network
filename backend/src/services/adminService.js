@@ -20,6 +20,8 @@ const {
 
 const PUBLIC_COLUMNS = `
     user_id,
+    first_name,
+    last_name,
     email,
     role_code,
     active,
@@ -316,14 +318,18 @@ async function createStaff(
                 const result =
                     await client.query(`
                         INSERT INTO auth.users (
+                            first_name,
+                            last_name,
                             email,
                             password_hash,
                             role_code,
                             active
                         )
-                        VALUES ($1, $2, $3, true)
+                        VALUES ($1, $2, $3, $4, $5, true)
                         RETURNING ${PUBLIC_COLUMNS}
                     `, [
+                        input.first_name,
+                        input.last_name,
                         input.email,
                         passwordHash,
                         input.role_code

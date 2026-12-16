@@ -1,7 +1,7 @@
 
 """Read-only consolidated application database verification.
 
-Validates database structure, migrations 001-009,
+Validates database structure, migrations 001-010,
 historical reference datasets, analytics evidence,
 and existing evidence safeguards.
 
@@ -48,6 +48,7 @@ EXPECTED_MIGRATIONS = [
     "007_sensor_monitoring.sql",
     "008_operations_citizen_services.sql",
     "009_auth_token_versioning.sql",
+    "010_user_identity.sql",
 ]
 EXPECTED_TABLES = {
     "auth": {
@@ -508,6 +509,170 @@ def verify_authentication(cursor):
     print("PASS: account token version integrity")
     print("PASS: authentication security safeguards")
 
+
+def verify_user_identity(cursor):
+    # Verify identity column metadata.
+
+    cursor.execute("""
+        SELECT
+            column_name,
+            data_type,
+            is_nullable,
+            column_default,
+            is_identity
+        FROM information_schema.columns
+        WHERE table_schema = 'auth'
+          AND table_name = 'users'
+          AND column_name IN (
+              'first_name',
+              'last_name'
+          )
+        ORDER BY column_name
+    """)
+
+    columns = cursor.fetchall()
+
+    require(
+        columns == [
+            ("first_name", "text", "YES", None, "NO"),
+            ("last_name", "text", "YES", None, "NO"),
+        ],
+        "Unexpected user identity column definitions",
+    )
+
+    print("PASS: user identity columns verified")
+
+    # Verify identity check constraints.
+
+    cursor.execute("""
+        SELECT
+            conname,
+            contype,
+            convalidated,
+            pg_get_constraintdef(oid)
+        FROM pg_constraint
+        WHERE conrelid = 'auth.users'::regclass
+          AND conname IN (
+              'users_first_name_valid',
+              'users_last_name_valid'
+          )
+        ORDER BY conname
+    """)
+
+    constraints = cursor.fetchall()
+
+    expected_constraints = {
+        "users_first_name_valid": "first_name",
+        "users_last_name_valid": "last_name",
+    }
+
+    require(
+        len(constraints) == 2,
+        "User identity constraints missing",
+    )
+
+    for name, kind, validated, definition in constraints:
+        require(
+            name in expected_constraints
+            and kind == "c"
+            and validated is True,
+            "Invalid user identity constraint",
+        )
+
+        column = expected_constraints[name]
+
+        normalized = re.sub(
+            r"\s+",
+            "",
+            definition,
+        ).lower()
+
+        expected_fragments = [
+            f"{column}isnull",
+            f"char_length({column})",
+            f"{column}=btrim({column})",
+            f"{column}~",
+            f"{column}!~",
+            "[^[:space:]]",
+            "[[:cntrl:]]",
+        ]
+
+        require(
+            all(
+                fragment in normalized
+                for fragment in expected_fragments
+            ),
+            f"Unexpected identity constraint: {name}",
+        )
+
+        require(
+            ">=1" in normalized
+            and "<=100" in normalized,
+            f"Unexpected name length limits: {name}",
+        )
+
+        print(f"Verified identity constraint: {name}")
+
+    print("PASS: user identity constraints verified")
+
+    # Verify existing identity values without
+    # retrieving or displaying personal information.
+
+    invalid_names = scalar(cursor, """
+        SELECT count(*)
+        FROM auth.users
+        WHERE (
+            first_name IS NOT NULL
+            AND (
+                char_length(first_name)
+                    NOT BETWEEN 1 AND 100
+                OR first_name <> btrim(first_name)
+                OR first_name !~ '[^[:space:]]'
+                OR first_name ~ '[[:cntrl:]]'
+            )
+        )
+        OR (
+            last_name IS NOT NULL
+            AND (
+                char_length(last_name)
+                    NOT BETWEEN 1 AND 100
+                OR last_name <> btrim(last_name)
+                OR last_name !~ '[^[:space:]]'
+                OR last_name ~ '[[:cntrl:]]'
+            )
+        )
+    """)
+
+    require(
+        invalid_names == 0,
+        "Invalid stored user identity values",
+    )
+
+    incomplete_profiles = scalar(cursor, """
+        SELECT count(*)
+        FROM auth.users
+        WHERE first_name IS NULL
+    """)
+
+    complete_profiles = scalar(cursor, """
+        SELECT count(*)
+        FROM auth.users
+        WHERE first_name IS NOT NULL
+    """)
+
+    print(
+        f"Accounts with first names: "
+        f"{complete_profiles}"
+    )
+
+    print(
+        f"Accounts awaiting profile completion: "
+        f"{incomplete_profiles}"
+    )
+
+    print("PASS: stored user identity integrity")
+
+
 def verify_constraints(cursor):
     cursor.execute("""
         SELECT
@@ -807,7 +972,7 @@ def main():
 
             print("\n=== 5. Authentication ===")
             verify_authentication(cursor)
-
+            verify_user_identity(cursor)
             print("\n=== 6. Network assets ===")
             network_total = verify_counts(
                 cursor,

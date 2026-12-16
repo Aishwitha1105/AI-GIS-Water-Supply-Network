@@ -11,6 +11,8 @@ const {
 } = require("../src/utils/adminValidation");
 
 const validStaff = {
+    first_name: "Test",
+    last_name: "Officer",
     email: "officer@example.com",
     password: "ExampleTestPassword123",
     role_code: "municipality_officer"
@@ -306,6 +308,232 @@ for (const field of [
                 [field]: "unexpected"
             }),
             { code: "UNEXPECTED_FIELDS" }
+        );
+    });
+}
+
+// Staff identity validation
+
+for (const [label, first, last, expectedFirst, expectedLast] of [
+    [
+        "surrounding whitespace",
+        "  Test  ",
+        "  Officer  ",
+        "Test",
+        "Officer"
+    ],
+    [
+        "Unicode NFC",
+        "E\u0301lodie",
+        "Garci\u0301a",
+        "\u00C9lodie",
+        "Garc\u00EDa"
+    ],
+    [
+        "international names",
+        "\u0C38\u0C40\u0C24",
+        "\u0C30\u0C3E\u0C35\u0C41",
+        "\u0C38\u0C40\u0C24",
+        "\u0C30\u0C3E\u0C35\u0C41"
+    ],
+    [
+        "apostrophes and hyphens",
+        "Anne-Marie",
+        "O'Connor",
+        "Anne-Marie",
+        "O'Connor"
+    ]
+]) {
+    test(`Accept staff names: ${label}`, () => {
+        const result = validateStaffCreation({
+            ...validStaff,
+            first_name: first,
+            last_name: last
+        });
+
+        assert.equal(result.first_name, expectedFirst);
+        assert.equal(result.last_name, expectedLast);
+    });
+}
+
+test("Reject omitted staff first name", () => {
+    const body = { ...validStaff };
+
+    delete body.first_name;
+
+    assert.throws(
+        () => validateStaffCreation(body),
+        {
+            code: "INVALID_FIRST_NAME",
+            statusCode: 400
+        }
+    );
+});
+
+for (const [label, value] of [
+    ["undefined", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["whitespace only", "   "],
+    ["number", 123],
+    ["boolean", true],
+    ["array", ["Test"]],
+    ["object", { name: "Test" }],
+    ["control character", "Test\u0000"],
+    ["newline", "Test\nName"],
+    ["unsupported formatting", "Test\u202EName"],
+    ["punctuation only", "---"],
+    ["excessive length", "a".repeat(101)]
+]) {
+    test(`Reject invalid staff first name: ${label}`, () => {
+        assert.throws(
+            () => validateStaffCreation({
+                ...validStaff,
+                first_name: value
+            }),
+            {
+                code: "INVALID_FIRST_NAME",
+                statusCode: 400
+            }
+        );
+    });
+}
+
+test("Accept omitted staff last name", () => {
+    const body = { ...validStaff };
+
+    delete body.last_name;
+
+    assert.equal(
+        validateStaffCreation(body).last_name,
+        null
+    );
+});
+
+for (const [label, value] of [
+    ["undefined", undefined],
+    ["null", null],
+    ["empty", ""],
+    ["whitespace only", "   "]
+]) {
+    test(`Normalize optional staff last name: ${label}`, () => {
+        const result = validateStaffCreation({
+            ...validStaff,
+            last_name: value
+        });
+
+        assert.equal(result.last_name, null);
+    });
+}
+
+for (const [label, value] of [
+    ["number", 123],
+    ["boolean", false],
+    ["array", ["Officer"]],
+    ["object", { name: "Officer" }],
+    ["control character", "Officer\u0000"],
+    ["tab", "Officer\tName"],
+    ["unsupported formatting", "Officer\u202EName"],
+    ["punctuation only", "---"],
+    ["excessive length", "a".repeat(101)]
+]) {
+    test(`Reject invalid staff last name: ${label}`, () => {
+        assert.throws(
+            () => validateStaffCreation({
+                ...validStaff,
+                last_name: value
+            }),
+            {
+                code: "INVALID_LAST_NAME",
+                statusCode: 400
+            }
+        );
+    });
+}
+
+test("Accept maximum staff name lengths", () => {
+    const firstName = "a".repeat(100);
+    const lastName = "b".repeat(100);
+
+    const result = validateStaffCreation({
+        ...validStaff,
+        first_name: firstName,
+        last_name: lastName
+    });
+
+    assert.equal(result.first_name, firstName);
+    assert.equal(result.last_name, lastName);
+});
+
+test("Return exact validated staff identity fields", () => {
+    const result = validateStaffCreation(validStaff);
+
+    assert.deepEqual(
+        Object.keys(result).sort(),
+        [
+            "first_name",
+            "last_name",
+            "email",
+            "password",
+            "role_code"
+        ].sort()
+    );
+
+    assert.deepEqual(result, validStaff);
+});
+
+test("Staff validation does not mutate request body", () => {
+    const body = Object.freeze({
+        ...validStaff,
+        first_name: "  Test  ",
+        last_name: "  Officer  "
+    });
+
+    const result = validateStaffCreation(body);
+
+    assert.equal(body.first_name, "  Test  ");
+    assert.equal(body.last_name, "  Officer  ");
+    assert.equal(result.first_name, "Test");
+    assert.equal(result.last_name, "Officer");
+});
+
+for (const [label, fields, code] of [
+    [
+        "unexpected fields before name validation",
+        { first_name: null, active: false },
+        "UNEXPECTED_FIELDS"
+    ],
+    [
+        "invalid email before name validation",
+        { first_name: null, email: "invalid-email" },
+        "INVALID_EMAIL"
+    ],
+    [
+        "invalid password before name validation",
+        { first_name: null, password: "short" },
+        "INVALID_PASSWORD"
+    ],
+    [
+        "forbidden role before name validation",
+        { first_name: null, role_code: "admin" },
+        "INVALID_STAFF_ROLE"
+    ],
+    [
+        "invalid first name before invalid last name",
+        { first_name: null, last_name: 123 },
+        "INVALID_FIRST_NAME"
+    ]
+]) {
+    test(`Reject ${label}`, () => {
+        assert.throws(
+            () => validateStaffCreation({
+                ...validStaff,
+                ...fields
+            }),
+            {
+                code,
+                statusCode: 400
+            }
         );
     });
 }

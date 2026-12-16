@@ -9,6 +9,8 @@ const config = require("../src/config/env");
 const pool = require("../src/config/db");
 
 const BASE_URL = "http://127.0.0.1:5000";
+const testFirstName = "\u0C38\u0C40\u0C24";
+const testLastName = "O'Connor";
 
 const testEmail =
     `auth-test-${crypto.randomUUID()}@example.com`;
@@ -72,12 +74,23 @@ async function request(
 }
 
 function expectStatus(result, status) {
+    if (result.status !== status) {
+        console.error("HTTP status mismatch:", {
+            expectedStatus: status,
+            actualStatus: result.status,
+            errorCode: result.body?.error?.code ?? null,
+            requestId:
+                result.headers?.get("x-request-id") ?? null,
+            retryAfter:
+                result.headers?.get("retry-after") ?? null
+        });
+    }
+
     assert.ok(
         result.status === status,
         `Expected HTTP ${status}, received ${result.status}`
     );
 }
-
 function expectError(result, status, code) {
     expectStatus(result, status);
 
@@ -92,8 +105,27 @@ function expectError(result, status, code) {
     );
 }
 
-function checkPublicUser(user, expectedRole) {
+function checkPublicUser(
+    user,
+    expectedRole,
+    expectedFirstName,
+    expectedLastName
+) {
     assert.ok(user, "Missing user object");
+
+    assert.deepEqual(
+        Object.keys(user).sort(),
+        [
+            "user_id",
+            "first_name",
+            "last_name",
+            "email",
+            "role_code",
+            "active",
+            "created_at"
+        ].sort(),
+        "Unexpected public user response fields"
+    );
 
     assert.ok(
         user.role_code === expectedRole,
@@ -111,8 +143,55 @@ function checkPublicUser(user, expectedRole) {
     );
 
     assert.ok(
+        !Object.hasOwn(user, "token_version"),
+        "Internal token version exposed"
+    );
+
+    assert.ok(
         typeof user.user_id === "string",
         "User ID must be a string"
+    );
+
+    assert.match(
+        user.user_id,
+        /^[1-9]\d*$/
+    );
+
+    assert.equal(
+        typeof user.email,
+        "string"
+    );
+
+    assert.equal(
+        user.active,
+        true
+    );
+
+    assert.equal(
+        typeof user.created_at,
+        "string"
+    );
+
+    assert.ok(
+        user.first_name === null ||
+        typeof user.first_name === "string",
+        "Invalid public first name"
+    );
+
+    assert.ok(
+        user.last_name === null ||
+        typeof user.last_name === "string",
+        "Invalid public last name"
+    );
+
+    assert.ok(
+        user.first_name === expectedFirstName,
+        "Unexpected first name"
+    );
+
+    assert.ok(
+        user.last_name === expectedLastName,
+        "Unexpected last name"
     );
 }
 
@@ -261,7 +340,9 @@ async function runTests() {
 
     checkPublicUser(
         adminData.user,
-        "admin"
+        "admin",
+        null,
+        null
     );
 
     assert.ok(
@@ -287,7 +368,9 @@ async function runTests() {
 
     checkPublicUser(
         adminProfile.body.data.user,
-        "admin"
+        "admin",
+        null,
+        null
     );
 
     assert.ok(
@@ -303,6 +386,8 @@ async function runTests() {
         "POST",
         "/api/auth/register",
         {
+            first_name: `  ${testFirstName}  `,
+            last_name: `  ${testLastName}  `,
             email: testEmail,
             password: testPassword
         }
@@ -313,7 +398,12 @@ async function runTests() {
     const citizen =
         registration.body.data.user;
 
-    checkPublicUser(citizen, "citizen");
+    checkPublicUser(
+        citizen,
+        "citizen",
+        testFirstName,
+        testLastName
+    );
 
     assert.ok(
         citizen.email === testEmail,
@@ -321,16 +411,49 @@ async function runTests() {
     );
 
     testUserId = citizen.user_id;
+    assert.equal(
+        citizen.first_name,
+        testFirstName,
+        "Registered first name mismatch"
+    );
 
+    assert.equal(
+        citizen.last_name,
+        testLastName,
+        "Registered last name mismatch"
+    );
+
+    assert.deepEqual(
+        Object.keys(citizen).sort(),
+        [
+            "user_id",
+            "first_name",
+            "last_name",
+            "email",
+            "role_code",
+            "active",
+            "created_at"
+        ].sort(),
+        "Unexpected registration response fields"
+    );
+
+    assert.ok(
+        !Object.hasOwn(
+            registration.body.data,
+            "access_token"
+        ),
+        "Registration must not issue an access token"
+    );
     assert.ok(
         citizen.active === true,
         "Citizen account is inactive"
     );
 
     pass("Citizen registration successful");
-
     const stored = await pool.query(`
         SELECT
+            first_name,
+            last_name,
             password_hash,
             role_code,
             active
@@ -341,12 +464,27 @@ async function runTests() {
         testUserId,
         testEmail
     ]);
-
     assert.ok(
         stored.rowCount === 1,
         "Registered account not found"
     );
+    assert.equal(
+        stored.rows[0].first_name,
+        testFirstName,
+        "Stored first name mismatch"
+    );
 
+    assert.equal(
+        stored.rows[0].last_name,
+        testLastName,
+        "Stored last name mismatch"
+    );
+
+    assert.equal(
+        stored.rows[0].active,
+        true,
+        "Stored account must be active"
+    );
     assert.ok(
         stored.rows[0].role_code === "citizen",
         "Incorrect stored role"
@@ -373,11 +511,12 @@ async function runTests() {
     );
 
     pass("Citizen database and password hash verified");
-
     const duplicate = await request(
         "POST",
         "/api/auth/register",
         {
+            first_name: testFirstName,
+            last_name: testLastName,
             email: testEmail.toUpperCase(),
             password: testPassword
         }
@@ -421,7 +560,9 @@ async function runTests() {
 
     checkPublicUser(
         citizenLogin.body.data.user,
-        "citizen"
+        "citizen",
+        testFirstName,
+        testLastName
     );
 
     const citizenToken =
@@ -445,7 +586,9 @@ async function runTests() {
 
     checkPublicUser(
         profile.body.data.user,
-        "citizen"
+        "citizen",
+        testFirstName,
+        testLastName
     );
 
     assert.ok(
@@ -509,7 +652,9 @@ async function runTests() {
 
         checkPublicUser(
             result.body.data.user,
-            expectedRole
+            expectedRole,
+            testFirstName,
+            testLastName
         );
 
         assert.equal(
@@ -533,7 +678,9 @@ async function runTests() {
 
         checkPublicUser(
             currentProfile.body.data.user,
-            expectedRole
+            expectedRole,
+            testFirstName,
+            testLastName
         );
 
         assert.equal(
@@ -865,6 +1012,7 @@ async function runTests() {
             "POST",
             "/api/auth/register",
             {
+                first_name: testFirstName,
                 email: "invalid-email",
                 password: testPassword
             }

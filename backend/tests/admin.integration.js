@@ -1,6 +1,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
 const crypto = require("node:crypto");
 const readline = require("node:readline");
 
@@ -15,7 +16,28 @@ const testEmails = {
     officer: `admin-test-${runId}-officer@example.com`,
     engineer: `admin-test-${runId}-engineer@example.com`
 };
+const staffIdentities = Object.freeze({
+    officer: Object.freeze({
+        input: Object.freeze({
+            first_name: "  E\u0301lodie  ",
+            last_name: "  Garci\u0301a  "
+        }),
+        expected: Object.freeze({
+            first_name: "\u00C9lodie",
+            last_name: "Garc\u00EDa"
+        })
+    }),
 
+    engineer: Object.freeze({
+        input: Object.freeze({
+            first_name: "  Sita  "
+        }),
+        expected: Object.freeze({
+            first_name: "Sita",
+            last_name: null
+        })
+    })
+});
 const testPassword =
     `Test@9a${crypto.randomBytes(18).toString("hex")}`;
 
@@ -92,26 +114,76 @@ function expectError(response, status, code) {
 }
 
 // Ensure private account information is not exposed.
-
-function verifyPublicUser(user) {
+function verifyPublicUser(
+    user,
+    expectedIdentity = {
+        first_name: null,
+        last_name: null
+    }
+) {
     assert.ok(user);
 
     assert.deepEqual(
         Object.keys(user).sort(),
         [
             "user_id",
+            "first_name",
+            "last_name",
             "email",
             "role_code",
             "active",
             "created_at"
-        ].sort()
+        ].sort(),
+        "Unexpected public user response fields"
     );
 
-    assert.equal(typeof user.user_id, "string");
-    assert.match(user.user_id, /^[1-9]\d*$/);
+    assert.equal(
+        typeof user.user_id,
+        "string"
+    );
 
-    assert.equal(typeof user.email, "string");
-    assert.equal(typeof user.active, "boolean");
+    assert.match(
+        user.user_id,
+        /^[1-9]\d*$/
+    );
+
+    assert.equal(
+        typeof user.email,
+        "string"
+    );
+
+    assert.equal(
+        typeof user.active,
+        "boolean"
+    );
+
+    assert.equal(
+        typeof user.created_at,
+        "string"
+    );
+
+    // Verify the expected public account identity.
+    assert.ok(
+        user.first_name === expectedIdentity.first_name,
+        "Unexpected public first name"
+    );
+
+    assert.ok(
+        user.last_name === expectedIdentity.last_name,
+        "Unexpected public last name"
+    );
+
+    assert.ok(
+        !Object.hasOwn(user, "password")
+    );
+
+    assert.ok(
+        !Object.hasOwn(user, "password_hash")
+    );
+
+    assert.ok(
+        !Object.hasOwn(user, "token_version")
+    );
 }
 
 // Test execution helper.
@@ -157,12 +229,16 @@ async function verifyDatabase() {
     assert.equal(permissions.audit_select, true);
     assert.equal(permissions.audit_delete, true);
     assert.equal(permissions.user_delete, true);
-
     const administrators = await pool.query(`
         SELECT
             user_id,
+            first_name,
+            last_name,
             email,
+            password_hash,
+            role_code,
             active,
+            created_at,
             token_version
         FROM auth.users
         WHERE role_code = 'admin'
@@ -458,60 +534,313 @@ async function testStaffCreation() {
         ["engineer", "field_engineer"]
     ]) {
         await test(`Create ${role} account`, async () => {
-            const response = await request("POST", "/api/admin/users", {
-                ...adminOptions,
-                body: { email: testEmails[key], password: testPassword, role_code: role }
-            });
+            const response = await request(
+                "POST",
+                "/api/admin/users",
+                {
+                    ...adminOptions,
+                    body: {
+                        ...staffIdentities[key].input,
+                        email: testEmails[key],
+                        password: testPassword,
+                        role_code: role
+                    }
+                }
+            );
+
             const user = expectSuccess(response, 201).user;
-            verifyPublicUser(user);
+
+            verifyPublicUser(
+                user,
+                staffIdentities[key].expected
+            );
+
             assert.equal(user.email, testEmails[key]);
             assert.equal(user.role_code, role);
             assert.equal(user.active, true);
+
             staff[key] = user;
+
             testUserIds.add(user.user_id);
             testRequestIds.add(response.body.requestId);
-            expectedAudits.push({ user, requestId: response.body.requestId });
+
+            expectedAudits.push({
+                user,
+                requestId: response.body.requestId
+            });
         });
     }
 
-    await test("Staff passwords are securely hashed", async () => {
-        const { verifyPassword } = require("../src/utils/password");
-        const result = await pool.query(`
-            SELECT user_id, email, password_hash, token_version
-            FROM auth.users WHERE email = ANY($1::text[])
-        `, [[testEmails.officer, testEmails.engineer]]);
-        assert.equal(result.rowCount, 2);
-        for (const row of result.rows) {
-            assert.ok(testUserIds.has(String(row.user_id)));
-            assert.ok(row.password_hash !== testPassword);
-            assert.match(row.password_hash, /^\$2[aby]\$/);
-            assert.equal(await verifyPassword(testPassword, row.password_hash), true);
-            assert.equal(row.token_version, 1);
+    await test(
+        "Staff identities are persisted and passwords are securely hashed",
+        async () => {
+            const {
+                verifyPassword
+            } = require("../src/utils/password");
+
+            const result = await pool.query(`
+                SELECT
+                    user_id,
+                    first_name,
+                    last_name,
+                    email,
+                    password_hash,
+                    role_code,
+                    active,
+                    token_version
+                FROM auth.users
+                WHERE email = ANY($1::text[])
+            `, [
+                [
+                    testEmails.officer,
+                    testEmails.engineer
+                ]
+            ]);
+
+            assert.equal(result.rowCount, 2);
+
+            for (const key of ["officer", "engineer"]) {
+                const rows = result.rows.filter(
+                    row => row.email === testEmails[key]
+                );
+
+                assert.equal(rows.length, 1);
+
+                const row = rows[0];
+                const expected = staffIdentities[key].expected;
+
+                assert.ok(
+                    testUserIds.has(String(row.user_id))
+                );
+
+                assert.equal(
+                    String(row.user_id),
+                    staff[key].user_id
+                );
+
+                assert.ok(
+                    row.first_name === expected.first_name,
+                    "Unexpected stored first name"
+                );
+
+                assert.ok(
+                    row.last_name === expected.last_name,
+                    "Unexpected stored last name"
+                );
+
+                assert.equal(
+                    row.role_code,
+                    staff[key].role_code
+                );
+
+                assert.equal(row.active, true);
+
+                assert.ok(
+                    row.password_hash !== testPassword
+                );
+
+                assert.ok(
+                    typeof row.password_hash === "string" &&
+                    /^\$2[aby]\$/.test(row.password_hash),
+                    "Unexpected password hash format"
+                );
+
+                assert.equal(
+                    await verifyPassword(
+                        testPassword,
+                        row.password_hash
+                    ),
+                    true
+                );
+
+                assert.equal(row.token_version, 1);
+            }
         }
+    );
+    const rejectedStaffBase = Object.freeze({
+        email: testEmails.citizen,
+        password: testPassword,
+        role_code: "field_engineer"
     });
 
     for (const [name, body, status, code] of [
-        ["Duplicate staff email rejected", { email: testEmails.officer, password: testPassword, role_code: "municipality_officer" }, 409, "ACCOUNT_CONFLICT"],
-        ["Administrator creation rejected", { email: testEmails.citizen, password: testPassword, role_code: "admin" }, 400, "INVALID_STAFF_ROLE"],
-        ["Citizen creation through staff API rejected", { email: testEmails.citizen, password: testPassword, role_code: "citizen" }, 400, "INVALID_STAFF_ROLE"],
-        ["Unexpected staff fields rejected", { email: testEmails.citizen, password: testPassword, role_code: "field_engineer", active: false }, 400, "UNEXPECTED_FIELDS"]
+        [
+            "Duplicate staff email rejected",
+            {
+                ...staffIdentities.officer.input,
+                email: testEmails.officer,
+                password: testPassword,
+                role_code: "municipality_officer"
+            },
+            409,
+            "ACCOUNT_CONFLICT"
+        ],
+        [
+            "Administrator creation rejected",
+            {
+                ...rejectedStaffBase,
+                first_name: "Test",
+                role_code: "admin"
+            },
+            400,
+            "INVALID_STAFF_ROLE"
+        ],
+        [
+            "Citizen creation through staff API rejected",
+            {
+                ...rejectedStaffBase,
+                first_name: "Test",
+                role_code: "citizen"
+            },
+            400,
+            "INVALID_STAFF_ROLE"
+        ],
+        [
+            "Unexpected staff fields rejected",
+            {
+                ...rejectedStaffBase,
+                first_name: "Test",
+                active: false
+            },
+            400,
+            "UNEXPECTED_FIELDS"
+        ],
+        [
+            "Missing staff first name rejected",
+            {
+                ...rejectedStaffBase
+            },
+            400,
+            "INVALID_FIRST_NAME"
+        ],
+        [
+            "Invalid staff first name rejected",
+            {
+                ...rejectedStaffBase,
+                first_name: "   "
+            },
+            400,
+            "INVALID_FIRST_NAME"
+        ],
+        [
+            "Invalid staff last name rejected",
+            {
+                ...rejectedStaffBase,
+                first_name: "Test",
+                last_name: 123
+            },
+            400,
+            "INVALID_LAST_NAME"
+        ]
     ]) {
         await test(name, async () => {
-            expectError(await request("POST", "/api/admin/users", { ...adminOptions, body }), status, code);
+            const response = await request(
+                "POST",
+                "/api/admin/users",
+                {
+                    ...adminOptions,
+                    body
+                }
+            );
+
+            expectError(response, status, code);
         });
     }
-
     for (const key of ["officer", "engineer"]) {
         await test(`${key} login succeeds`, async () => {
-            const data = expectSuccess(await request("POST", "/api/auth/login", {
-                body: { email: testEmails[key], password: testPassword }
-            }));
-            verifyPublicUser(data.user);
-            assert.equal(data.user.user_id, staff[key].user_id);
-            assert.equal(data.user.role_code, staff[key].role_code);
-            assert.ok(data.access_token);
+            const response = await request(
+                "POST",
+                "/api/auth/login",
+                {
+                    body: {
+                        email: testEmails[key],
+                        password: testPassword
+                    }
+                }
+            );
+
+            const data = expectSuccess(response);
+
+            verifyPublicUser(
+                data.user,
+                staffIdentities[key].expected
+            );
+
+            assert.equal(
+                data.user.user_id,
+                staff[key].user_id
+            );
+
+            assert.equal(
+                data.user.email,
+                testEmails[key]
+            );
+
+            assert.equal(
+                data.user.role_code,
+                staff[key].role_code
+            );
+
+            assert.equal(data.user.active, true);
+
+            assert.equal(
+                data.user.created_at,
+                staff[key].created_at
+            );
+
+            assert.equal(data.token_type, "Bearer");
+
+            assert.ok(
+                typeof data.access_token === "string" &&
+                data.access_token.length > 0,
+                "Missing staff access token"
+            );
+
             tokens[key] = data.access_token;
         });
+    }
+    for (const key of ["officer", "engineer"]) {
+        await test(
+            `${key} authenticated profile preserves identity`,
+            async () => {
+                const response = await request(
+                    "GET",
+                    "/api/auth/me",
+                    {
+                        token: tokens[key]
+                    }
+                );
+
+                const data = expectSuccess(response);
+
+                verifyPublicUser(
+                    data.user,
+                    staffIdentities[key].expected
+                );
+
+                assert.equal(
+                    data.user.user_id,
+                    staff[key].user_id
+                );
+
+                assert.equal(
+                    data.user.email,
+                    testEmails[key]
+                );
+
+                assert.equal(
+                    data.user.role_code,
+                    staff[key].role_code
+                );
+
+                assert.equal(data.user.active, true);
+
+                assert.equal(
+                    data.user.created_at,
+                    staff[key].created_at
+                );
+            }
+        );
     }
     for (const key of ["officer", "engineer"]) {
         await test(`${key} administrator access rejected`, async () => {
@@ -519,15 +848,99 @@ async function testStaffCreation() {
         });
     }
 
-    await test("Filtered account listing returns correct staff", async () => {
-        const query = new URLSearchParams({ search: runId, role: "field_engineer", active: "true", page: "1", limit: "1" });
-        const data = expectSuccess(await request("GET", `/api/admin/users?${query}`, adminOptions));
-        assert.equal(data.pagination.total, 1);
-        assert.equal(data.users.length, 1);
-        verifyPublicUser(data.users[0]);
-        assert.equal(data.users[0].user_id, staff.engineer.user_id);
-    });
+    await test(
+        "Filtered account listing returns correct staff",
+        async () => {
+            const query = new URLSearchParams({
+                search: runId,
+                role: "field_engineer",
+                active: "true",
+                page: "1",
+                limit: "1"
+            });
 
+            const response = await request(
+                "GET",
+                `/api/admin/users?${query}`,
+                adminOptions
+            );
+
+            const data = expectSuccess(response);
+
+            assert.equal(data.pagination.total, 1);
+            assert.equal(data.users.length, 1);
+
+            const user = data.users[0];
+
+            verifyPublicUser(
+                user,
+                staffIdentities.engineer.expected
+            );
+
+            assert.equal(
+                user.user_id,
+                staff.engineer.user_id
+            );
+
+            assert.equal(
+                user.email,
+                testEmails.engineer
+            );
+
+            assert.equal(
+                user.role_code,
+                "field_engineer"
+            );
+
+            assert.equal(user.active, true);
+
+            assert.equal(
+                user.created_at,
+                staff.engineer.created_at
+            );
+        }
+    );
+    for (const key of ["officer", "engineer"]) {
+        await test(
+            `Administrator retrieves ${key} identity`,
+            async () => {
+                const response = await request(
+                    "GET",
+                    `/api/admin/users/${staff[key].user_id}`,
+                    adminOptions
+                );
+
+                const data = expectSuccess(response);
+
+                verifyPublicUser(
+                    data.user,
+                    staffIdentities[key].expected
+                );
+
+                assert.equal(
+                    data.user.user_id,
+                    staff[key].user_id
+                );
+
+                assert.equal(
+                    data.user.email,
+                    testEmails[key]
+                );
+
+                assert.equal(
+                    data.user.role_code,
+                    staff[key].role_code
+                );
+
+                assert.equal(data.user.active, true);
+
+                assert.equal(
+                    data.user.created_at,
+                    staff[key].created_at
+                );
+            }
+        );
+    }
     await test("Staff creation audit records match requests", async () => {
         const result = await pool.query(`
             SELECT actor_user_id, action, entity_type, entity_id, details
@@ -566,7 +979,20 @@ async function testLifecycle({ staff, tokens }) {
         const before = await version();
         const response = await request('PATCH', path + endpoint, { ...opts, body });
         const data = expectSuccess(response);
-        verifyPublicUser(data.user);
+        verifyPublicUser(
+            data.user,
+            staffIdentities.officer.expected
+        );
+
+        assert.equal(
+            data.user.email,
+            testEmails.officer
+        );
+
+        assert.equal(
+            data.user.created_at,
+            staff.officer.created_at
+        );
         assert.equal(data.user.user_id, id);
         assert.equal(data.changed, true);
         assert.equal(await version(), before + 1);
@@ -575,7 +1001,25 @@ async function testLifecycle({ staff, tokens }) {
     }
     async function login() {
         const data = expectSuccess(await request('POST', '/api/auth/login', { body: { email: testEmails.officer, password: testPassword } }));
-        verifyPublicUser(data.user);
+        verifyPublicUser(
+            data.user,
+            staffIdentities.officer.expected
+        );
+
+        assert.equal(
+            data.user.email,
+            testEmails.officer
+        );
+
+        assert.equal(
+            data.user.created_at,
+            staff.officer.created_at
+        );
+
+        assert.equal(
+            data.token_type,
+            "Bearer"
+        );
         assert.equal(data.user.user_id, id);
         assert.equal(data.user.role_code, 'field_engineer');
         assert.equal(data.user.active, true);
@@ -616,6 +1060,34 @@ async function testLifecycle({ staff, tokens }) {
             const before = await version();
             const data = expectSuccess(await request('PATCH', path + endpoint, { ...opts, body }));
             assert.equal(data.changed, false);
+
+            verifyPublicUser(
+                data.user,
+                staffIdentities.officer.expected
+            );
+
+            assert.equal(
+                data.user.user_id,
+                staff.officer.user_id
+            );
+
+            assert.equal(
+                data.user.email,
+                testEmails.officer
+            );
+
+            assert.equal(
+                data.user.created_at,
+                staff.officer.created_at
+            );
+
+            assert.equal(
+                data.user.role_code,
+                "field_engineer"
+            );
+
+            assert.equal(data.user.active, true);
+
             assert.equal(await version(), before);
         });
     }
@@ -738,7 +1210,7 @@ async function main() {
         const context = await testStaffCreation();
         await testLifecycle(context);
         await testRuntimeRateLimits(context);
-        assert.equal(passed, 43);
+        assert.equal(passed, 50);
     } catch (error) {
         console.error("FAIL:", error.name, error.code || "");
         console.error("Tests passed before failure:", passed);
@@ -749,7 +1221,15 @@ async function main() {
             if (cleanupRequired) await cleanupStaff();
             if (initialAdministrator) {
                 const finalAdministrator = await verifyDatabase();
-                assert.deepEqual(finalAdministrator, initialAdministrator);
+
+                assert.ok(
+                    isDeepStrictEqual(
+                        finalAdministrator,
+                        initialAdministrator
+                    ),
+                    "Original administrator account state changed"
+                );
+
                 console.log("PASS: Original administrator unchanged.");
             }
         } catch (error) {
@@ -761,7 +1241,7 @@ async function main() {
             await pool.end();
         }
     }
-    console.log(`Tests passed: ${passed}/43`);
+    console.log(`Tests passed: ${passed}/50`);
     if (!process.exitCode) console.log("PASS: Stage 4 completed; temporary records removed.");
 }
 
