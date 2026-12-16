@@ -1,0 +1,426 @@
+
+.auth-layout {
+  position: relative;
+  isolation: isolate;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  display: flex;
+  flex-direction: column;
+
+  background: linear-gradient(
+    135deg,
+    #d5f4f3 0%,
+    #9bd9ed 42%,
+    #9aafec 100%
+  );
+
+  color: #163e59;
+}
+
+/* Decorative background */
+
+.auth-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth-blob {
+  position: absolute;
+}
+
+.auth-blob-one {
+  width: clamp(300px, 38vw, 620px);
+  height: clamp(300px, 38vw, 620px);
+
+  top: 8%;
+  left: 5%;
+
+  border-radius: 45% 55% 65% 35% / 50% 35% 65% 50%;
+
+  background: linear-gradient(
+    145deg,
+    #6cf3ed,
+    #2799cb 55%,
+    #5273cc
+  );
+
+  transform: rotate(-24deg);
+  opacity: 0.8;
+}
+
+.auth-blob-two {
+  width: clamp(320px, 42vw, 680px);
+  height: clamp(300px, 36vw, 580px);
+
+  right: 3%;
+  bottom: -12%;
+
+  border-radius: 60% 40% 35% 65% / 40% 60% 40% 60%;
+
+  background: linear-gradient(
+    145deg,
+    #7de5e1,
+    #6a91df,
+    #6656b8
+  );
+
+  transform: rotate(25deg);
+  opacity: 0.8;
+}
+
+.auth-blob-three {
+  width: 240px;
+  height: 260px;
+
+  left: 12%;
+  bottom: -100px;
+
+  border-radius: 40% 60% 65% 35%;
+
+  background: linear-gradient(
+    145deg,
+    #8cece5,
+    #458ecb
+  );
+
+  transform: rotate(35deg);
+  opacity: 0.65;
+}
+
+/* Floating spheres */
+
+.auth-orb {
+  position: absolute;
+  border-radius: 50%;
+
+  background: radial-gradient(
+    circle at 25% 20%,
+    #a6fff4,
+    #4aaecb 45%,
+    #4d62a9 85%
+  );
+
+  box-shadow:
+    10px 15px 30px rgba(50, 100, 156, 0.16);
+}
+
+.auth-orb-one {
+  width: 110px;
+  height: 110px;
+  top: 7%;
+  right: 23%;
+}
+
+.auth-orb-two {
+  width: 78px;
+  height: 78px;
+  bottom: 10%;
+  left: 24%;
+}
+
+.auth-orb-three {
+  width: 48px;
+  height: 48px;
+  top: 25%;
+  left: 12%;
+}
+
+.auth-orb-four {
+  width: 150px;
+  height: 150px;
+  top: 38%;
+  right: 9%;
+}
+
+.auth-orb-five {
+  width: 36px;
+  height: 36px;
+  bottom: 17%;
+  right: 29%;
+}
+
+/* Subtle decorative rings */
+
+.auth-ring {
+  position: absolute;
+
+  width: 220px;
+  height: 220px;
+
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+}
+
+.auth-ring-one {
+  top: -60px;
+  left: 18%;
+}
+
+.auth-ring-two {
+  right: 6%;
+  bottom: 6%;
+}
+
+/* Centered authentication layout */
+
+.auth-main {
+  flex: 1;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 0;
+  padding: 32px 20px;
+}
+
+/* Frosted glass panel */
+
+.auth-card {
+  position: relative;
+
+  width: 100%;
+  max-width: 440px;
+  min-width: 0;
+
+  padding: 30px 34px;
+
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 26px;
+
+  background: rgba(239, 249, 252, 0.88);
+
+  box-shadow:
+    0 20px 60px rgba(40, 75, 133, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+@supports (backdrop-filter: blur(22px)) {
+  .auth-card {
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.66),
+      rgba(235, 248, 252, 0.52)
+    );
+
+    backdrop-filter: blur(22px);
+  }
+}
+
+/* Platform branding */
+
+.auth-brand-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  text-align: center;
+}
+
+.auth-brand-mark {
+  display: grid;
+  place-items: center;
+
+  width: 54px;
+  height: 54px;
+
+  margin-bottom: 12px;
+
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+
+  background: rgba(255, 255, 255, 0.48);
+  color: #237d98;
+}
+
+.auth-brand-name {
+  color: #163e59;
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -0.6px;
+}
+
+.auth-project-title {
+  max-width: 290px;
+
+  margin-top: 8px;
+
+  color: #315a72;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.65;
+}
+
+.auth-brand-eyebrow {
+  margin-top: 12px;
+
+  color: #256c85;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* Page headings */
+
+.auth-card-header {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.auth-card-title {
+  color: #163e59;
+
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.7px;
+
+  overflow-wrap: break-word;
+}
+
+.auth-card-description {
+  margin-top: 8px;
+
+  color: #36576d;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.auth-card-body {
+  min-width: 0;
+  margin-top: 26px;
+}
+
+.auth-card-footer {
+  margin-top: 24px;
+
+  color: #36576d;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+/* Responsive layout */
+
+@media (max-width: 768px) {
+  .auth-blob-one {
+    left: -130px;
+  }
+
+  .auth-blob-two {
+    right: -130px;
+  }
+
+  .auth-orb-four {
+    right: -45px;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-main {
+    padding: 24px 16px;
+  }
+
+  .auth-card {
+    padding: 26px 22px;
+    border-radius: 22px;
+  }
+
+  .auth-brand-name {
+    font-size: 22px;
+  }
+
+  .auth-card-header {
+    margin-top: 24px;
+  }
+
+  .auth-card-body {
+    margin-top: 22px;
+  }
+
+  .auth-orb-one {
+    right: -20px;
+  }
+
+  .auth-orb-two {
+    left: -20px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .auth-card {
+    background: #eff8fb;
+    backdrop-filter: none;
+  }
+}
+/* Colored glassmorphism refinement */
+
+.auth-card {
+  background: linear-gradient(
+    145deg,
+    #b5eae9 0%,
+    #a0d5eb 48%,
+    #b4b7ee 100%
+  );
+
+  border: 1px solid rgba(225, 248, 255, 0.65);
+
+  box-shadow:
+    0 20px 60px rgba(40, 75, 133, 0.18),
+    inset 0 1px 0 rgba(220, 250, 255, 0.45);
+}
+
+@supports (backdrop-filter: blur(18px)) {
+  .auth-card {
+    background: linear-gradient(
+      145deg,
+      rgba(181, 234, 233, 0.83) 0%,
+      rgba(160, 213, 235, 0.82) 48%,
+      rgba(180, 183, 238, 0.85) 100%
+    );
+
+    backdrop-filter: blur(18px);
+  }
+}
+
+/* Tinted water-drop logo container */
+
+.auth-brand-mark {
+  background: linear-gradient(
+    145deg,
+    rgba(181, 234, 233, 0.65),
+    rgba(160, 213, 235, 0.45)
+  );
+
+  border-color: rgba(220, 250, 255, 0.65);
+
+  box-shadow:
+    inset 0 1px 0 rgba(220, 250, 255, 0.4);
+}
+
+/* Accessibility fallback */
+
+@media (prefers-reduced-transparency: reduce) {
+  .auth-card {
+    background: linear-gradient(
+      145deg,
+      #b5eae9,
+      #a0d5eb,
+      #b4b7ee
+    );
+
+    backdrop-filter: none;
+  }
+
+  .auth-brand-mark {
+    background: #b5eae9;
+  }
+}
