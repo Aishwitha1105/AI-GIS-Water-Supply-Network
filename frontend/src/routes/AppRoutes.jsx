@@ -1,3 +1,4 @@
+
 import {
   Route,
   Routes,
@@ -6,18 +7,20 @@ import {
 
 import LoginPage from '../pages/LoginPage.jsx'
 import RegisterPage from '../pages/RegisterPage.jsx'
-import SessionPage from '../pages/SessionPage.jsx'
 import UnauthorizedPage from '../pages/UnauthorizedPage.jsx'
 import NotFoundPage from '../pages/NotFoundPage.jsx'
+
+import AdminDashboard from '../pages/dashboard/AdminDashboard.jsx'
+import OfficerDashboard from '../pages/dashboard/OfficerDashboard.jsx'
+import EngineerDashboard from '../pages/dashboard/EngineerDashboard.jsx'
+import CitizenDashboard from '../pages/dashboard/CitizenDashboard.jsx'
 
 import PublicRoute from './PublicRoute.jsx'
 import ProtectedRoute from './ProtectedRoute.jsx'
 import RoleRoute from './RoleRoute.jsx'
 import RootRedirect from './RootRedirect.jsx'
 
-import {
-  ROUTES,
-} from './routeConfig.js'
+import { ROUTES } from './routeConfig.js'
 
 import {
   USER_ROLES,
@@ -45,10 +48,10 @@ export default function AppRoutes({
           path={ROUTES.LOGIN}
           element={
             <LoginPage
-  key={location.key}
-  onNavigateToRegister={
-    onNavigateToRegister
-  }
+              key={location.key}
+              onNavigateToRegister={
+                onNavigateToRegister
+              }
               registrationEmail={
                 registrationEmail
               }
@@ -63,6 +66,7 @@ export default function AppRoutes({
           path={ROUTES.REGISTER}
           element={
             <RegisterPage
+              key={location.key}
               registrationOperation={
                 registrationOperation
               }
@@ -81,15 +85,13 @@ export default function AppRoutes({
         <Route
           element={
             <RoleRoute
-              allowedRoles={[
-                USER_ROLES.ADMIN,
-              ]}
+              allowedRoles={[USER_ROLES.ADMIN]}
             />
           }
         >
           <Route
             path={ROUTES.ADMIN_DASHBOARD}
-            element={<SessionPage />}
+            element={<AdminDashboard />}
           />
         </Route>
 
@@ -104,7 +106,7 @@ export default function AppRoutes({
         >
           <Route
             path={ROUTES.OFFICER_DASHBOARD}
-            element={<SessionPage />}
+            element={<OfficerDashboard />}
           />
         </Route>
 
@@ -119,22 +121,20 @@ export default function AppRoutes({
         >
           <Route
             path={ROUTES.ENGINEER_DASHBOARD}
-            element={<SessionPage />}
+            element={<EngineerDashboard />}
           />
         </Route>
 
         <Route
           element={
             <RoleRoute
-              allowedRoles={[
-                USER_ROLES.CITIZEN,
-              ]}
+              allowedRoles={[USER_ROLES.CITIZEN]}
             />
           }
         >
           <Route
             path={ROUTES.CITIZEN_DASHBOARD}
-            element={<SessionPage />}
+            element={<CitizenDashboard />}
           />
         </Route>
       </Route>

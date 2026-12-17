@@ -148,6 +148,26 @@ function NavigationProbe() {
   )
 }
 
+const simulatedRequest = async (endpoint, options = {}) => {
+  if (options.signal?.aborted) {
+    throw new Error('Simulated request cancelled')
+  }
+
+  if (endpoint === '/network') {
+    return {
+      status: 200,
+      data: {
+        networks: [],
+        count: 0,
+      },
+    }
+  }
+
+  throw new Error(
+    `Unexpected simulated API request: ${endpoint}`,
+  )
+}
+
 function TestApplication({
   initialSession,
   initialEntries,
@@ -188,13 +208,14 @@ function TestApplication({
 
   return (
     <AuthContext.Provider
-      value={{
-        ...session,
-        login,
-        logout,
-        hasRole,
-      }}
-    >
+  value={{
+    ...session,
+    login,
+    logout,
+    hasRole,
+    request: simulatedRequest,
+  }}
+>
       <MemoryRouter
         initialEntries={initialEntries}
         initialIndex={initialEntries.length - 1}
@@ -249,14 +270,42 @@ function renderApplication({
   }
 }
 
+
+const DASHBOARD_HEADINGS = Object.freeze({
+  '/admin/dashboard': [
+    'Water Network Management',
+    'Water Intelligence Command Centre',
+  ],
+  '/officer/dashboard': [
+    'Water Resource Planning',
+    'Resource Planning Studio',
+  ],
+  '/engineer/dashboard': [
+    'Infrastructure Operations',
+    'Infrastructure Operations Board',
+  ],
+  '/citizen/dashboard': [
+    'Citizen Services',
+    'Water Service Hub',
+  ],
+})
+
 async function expectDestination(
   path,
   heading,
   navigationType = 'REPLACE',
 ) {
+  const dashboardHeadings = DASHBOARD_HEADINGS[path]
+
+  const expectedHeading =
+    heading === 'Signed in successfully' &&
+    dashboardHeadings
+      ? name => dashboardHeadings.includes(name)
+      : heading
+
   expect(
     await screen.findByRole('heading', {
-      name: heading,
+      name: expectedHeading,
       level: 1,
     }),
   ).toBeTruthy()
@@ -276,19 +325,41 @@ async function expectDestination(
   })
 }
 
+
+
 function expectSessionHidden() {
+  for (const headings of Object.values(
+    DASHBOARD_HEADINGS,
+  )) {
+    for (const heading of headings) {
+      expect(
+        screen.queryByRole('heading', {
+          name: heading,
+          level: 1,
+        }),
+      ).toBeNull()
+    }
+  }
+
+  expect(
+    screen.queryByRole('button', {
+      name: 'Open my profile',
+    }),
+  ).toBeNull()
+
+  expect(
+    screen.queryByText(TEST_EMAIL, {
+      exact: true,
+    }),
+  ).toBeNull()
+
   expect(
     screen.queryByRole('heading', {
       name: 'Signed in successfully',
     }),
   ).toBeNull()
-
-  expect(
-    screen.queryByText(
-      'Authentication successful',
-    ),
-  ).toBeNull()
 }
+
 
 function expectPublicPagesHidden() {
   expect(
@@ -304,23 +375,58 @@ function expectPublicPagesHidden() {
   ).toBeNull()
 }
 
+
 function expectSessionDetails(roleLabel) {
   expect(
-    screen.getByText(TEST_EMAIL),
+    screen.getByRole('button', {
+      name: 'Sign out',
+    }),
   ).toBeTruthy()
 
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Open my profile',
+    }),
+  )
+
   expect(
-    screen.getByText(roleLabel, {
+    screen.getByRole('heading', {
+      name: 'My profile',
       exact: true,
     }),
   ).toBeTruthy()
+
+  expect(
+    screen.getByText(TEST_EMAIL, {
+      exact: true,
+    }),
+  ).toBeTruthy()
+
+  expect(
+    screen.getAllByText(roleLabel, {
+      exact: true,
+    }).length,
+  ).toBeGreaterThan(0)
 
   expect(
     screen.getByText('Active', {
       exact: true,
     }),
   ).toBeTruthy()
+
+  expect(
+    screen.getByText('Account role', {
+      exact: true,
+    }),
+  ).toBeTruthy()
+
+  expect(
+    screen.getByText('Account status', {
+      exact: true,
+    }),
+  ).toBeTruthy()
 }
+
 
 describe('AppRoutes guest navigation', () => {
   it('redirects the root URL to the actual login page', async () => {
