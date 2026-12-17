@@ -2,6 +2,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import {
+  BrowserRouter,
+} from 'react-router'
+
 import './index.css'
 import App from './App.jsx'
 
@@ -45,11 +49,13 @@ async function startApplication() {
     root.render(
       <StrictMode>
         <AuthProvider runtime={runtime}>
-          <App
-            registrationOperation={
-              registrationOperation
-            }
-          />
+          <BrowserRouter>
+            <App
+              registrationOperation={
+                registrationOperation
+              }
+            />
+          </BrowserRouter>
         </AuthProvider>
       </StrictMode>,
     )
