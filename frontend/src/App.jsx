@@ -7,18 +7,32 @@ import SessionPage from './pages/SessionPage.jsx'
 
 import { useAuth } from './hooks/useAuth.js'
 
-function App() {
+function App({ registrationOperation }) {
   const { isAuthenticated } = useAuth()
 
   const [authPage, setAuthPage] =
     useState('login')
 
+  const [registrationEmail, setRegistrationEmail] =
+    useState('')
+
   function showLoginPage() {
+    setRegistrationEmail('')
     setAuthPage('login')
   }
 
   function showRegisterPage() {
+    setRegistrationEmail('')
     setAuthPage('register')
+  }
+
+  function handleRegistrationSuccess(email) {
+    setRegistrationEmail(email)
+    setAuthPage('login')
+  }
+
+  function clearRegistrationNotice() {
+    setRegistrationEmail('')
   }
 
   if (isAuthenticated) {
@@ -28,7 +42,13 @@ function App() {
   if (authPage === 'register') {
     return (
       <RegisterPage
+        registrationOperation={
+          registrationOperation
+        }
         onNavigateToLogin={showLoginPage}
+        onRegistrationSuccess={
+          handleRegistrationSuccess
+        }
       />
     )
   }
@@ -36,6 +56,10 @@ function App() {
   return (
     <LoginPage
       onNavigateToRegister={showRegisterPage}
+      registrationEmail={registrationEmail}
+      onClearRegistrationNotice={
+        clearRegistrationNotice
+      }
     />
   )
 }

@@ -545,3 +545,76 @@ test('actual backend authentication service busy code returns safe message', () 
     'The service is temporarily unavailable. Please try again later.',
   )
 })
+
+const registrationNameErrors = [
+  [
+    'INVALID_FIRST_NAME',
+    'Enter a valid first name.',
+  ],
+  [
+    'INVALID_LAST_NAME',
+    'Enter a valid last name or leave it empty.',
+  ],
+]
+
+for (const [code, expectedMessage] of registrationNameErrors) {
+  test(`safe registration message for ${code}`, () => {
+    const error = new ApiError(
+      'Synthetic backend validation error',
+      {
+        status: 400,
+        code,
+      },
+    )
+
+    const result = getAuthErrorMessage(
+      error,
+      AUTH_ERROR_CONTEXT.REGISTRATION,
+    )
+
+    assert.deepEqual(result, {
+      message: expectedMessage,
+      cancelled: false,
+    })
+  })
+
+  test(`${code} uses safe login fallback`, () => {
+    const error = new ApiError(
+      'Synthetic backend validation error',
+      {
+        status: 400,
+        code,
+      },
+    )
+
+    const result = getAuthErrorMessage(
+      error,
+      AUTH_ERROR_CONTEXT.LOGIN,
+    )
+
+    assert.deepEqual(result, {
+      message: 'Unable to sign in. Please try again.',
+      cancelled: false,
+    })
+  })
+
+  test(`${code} uses safe session fallback`, () => {
+    const error = new ApiError(
+      'Synthetic backend validation error',
+      {
+        status: 400,
+        code,
+      },
+    )
+
+    const result = getAuthErrorMessage(
+      error,
+      AUTH_ERROR_CONTEXT.SESSION,
+    )
+
+    assert.deepEqual(result, {
+      message: 'Something went wrong. Please try again.',
+      cancelled: false,
+    })
+  })
+}

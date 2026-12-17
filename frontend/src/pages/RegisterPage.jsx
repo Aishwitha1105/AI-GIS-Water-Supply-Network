@@ -1,5 +1,9 @@
 
-import { useState } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import AuthLayout from '../layouts/AuthLayout.jsx'
 
@@ -20,8 +24,17 @@ import {
   validateLastName,
 } from '../features/auth/nameValidation.js'
 
+
+import {
+  AUTH_ERROR_CONTEXT,
+  getAuthErrorMessage,
+} from '../features/auth/authErrorMessages.js'
+
+
 export default function RegisterPage({
+  registrationOperation,
   onNavigateToLogin,
+  onRegistrationSuccess,
 }) {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -38,8 +51,21 @@ export default function RegisterPage({
     confirmation: null,
   })
 
-  const [formStatus, setFormStatus] =
+  const [formError, setFormError] =
     useState(null)
+
+  const [isSubmitting, setIsSubmitting] =
+    useState(false)
+
+  const submissionLock = useRef(false)
+  const requestController = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      requestController.current?.abort()
+      requestController.current = null
+    }
+  }, [])
 
   function handleFirstNameChange(event) {
     setFirstName(event.target.value)
@@ -49,7 +75,7 @@ export default function RegisterPage({
       firstName: null,
     }))
 
-    setFormStatus(null)
+    setFormError(null)
   }
 
   function handleLastNameChange(event) {
@@ -60,7 +86,7 @@ export default function RegisterPage({
       lastName: null,
     }))
 
-    setFormStatus(null)
+    setFormError(null)
   }
 
   function handleEmailChange(event) {
@@ -71,7 +97,7 @@ export default function RegisterPage({
       email: null,
     }))
 
-    setFormStatus(null)
+    setFormError(null)
   }
 
   function handlePasswordChange(event) {
@@ -83,7 +109,7 @@ export default function RegisterPage({
       confirmation: null,
     }))
 
-    setFormStatus(null)
+    setFormError(null)
   }
 
   function handleConfirmationChange(event) {
@@ -94,13 +120,17 @@ export default function RegisterPage({
       confirmation: null,
     }))
 
-    setFormStatus(null)
+    setFormError(null)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
-    setFormStatus(null)
+    if (submissionLock.current) {
+      return
+    }
+
+    setFormError(null)
 
     const firstNameResult =
       validateFirstName(firstName)
@@ -149,16 +179,72 @@ export default function RegisterPage({
       return
     }
 
+    submissionLock.current = true
+
+    const controller = new AbortController()
+
+    requestController.current = controller
+
+    setIsSubmitting(true)
+
     setFirstName(firstNameResult.value)
     setLastName(lastNameResult.value ?? '')
     setEmail(emailResult.value)
 
-    setPassword('')
-    setConfirmation('')
+    try {
+      const user =
+        await registrationOperation.register(
+          {
+            first_name: firstNameResult.value,
+            last_name: lastNameResult.value,
+            email: emailResult.value,
+            password,
+          },
+          {
+            signal: controller.signal,
+          },
+        )
 
-    setFormStatus(
-      'Validation successful. Account creation is not enabled yet.',
-    )
+      if (
+        controller.signal.aborted ||
+        requestController.current !== controller
+      ) {
+        return
+      }
+
+      setPassword('')
+      setConfirmation('')
+
+      onRegistrationSuccess(user.email)
+    } catch (error) {
+      if (
+        controller.signal.aborted ||
+        requestController.current !== controller
+      ) {
+        return
+      }
+
+      const result = getAuthErrorMessage(
+        error,
+        AUTH_ERROR_CONTEXT.REGISTRATION,
+      )
+
+      if (!result.cancelled) {
+        setFormError(result.message)
+      }
+    } finally {
+      if (
+        requestController.current === controller
+      ) {
+        requestController.current = null
+
+        submissionLock.current = false
+
+        setPassword('')
+        setConfirmation('')
+        setIsSubmitting(false)
+      }
+    }
   }
 
   return (
@@ -172,6 +258,7 @@ export default function RegisterPage({
             className="auth-form-link"
             type="button"
             onClick={onNavigateToLogin}
+            disabled={isSubmitting}
           >
             Sign in
           </button>
@@ -181,6 +268,7 @@ export default function RegisterPage({
       <form
         className="auth-form"
         onSubmit={handleSubmit}
+        aria-busy={isSubmitting}
         noValidate
       >
         <AuthTextField
@@ -193,6 +281,7 @@ export default function RegisterPage({
           placeholder="Enter your first name"
           autoComplete="given-name"
           inputMode="text"
+          disabled={isSubmitting}
           required
         />
 
@@ -206,6 +295,7 @@ export default function RegisterPage({
           placeholder="Enter your last name"
           autoComplete="family-name"
           inputMode="text"
+          disabled={isSubmitting}
         />
 
         <AuthTextField
@@ -218,6 +308,7 @@ export default function RegisterPage({
           placeholder="Enter your email address"
           autoComplete="username"
           inputMode="email"
+          disabled={isSubmitting}
           required
         />
 
@@ -231,6 +322,7 @@ export default function RegisterPage({
           placeholder="Create your password"
           autoComplete="new-password"
           hint="At least 15 characters, up to 72 UTF-8 bytes."
+          disabled={isSubmitting}
           required
         />
 
@@ -243,30 +335,47 @@ export default function RegisterPage({
           error={errors.confirmation}
           placeholder="Confirm your password"
           autoComplete="new-password"
+          disabled={isSubmitting}
           required
         />
+
+        {formError && (
+          <div
+            className="auth-form-error"
+            role="alert"
+          >
+            {formError}
+          </div>
+        )}
 
         <button
           className="auth-submit-button"
           type="submit"
+          disabled={isSubmitting}
         >
-          <span>Create account</span>
+          <span>
+            {isSubmitting
+              ? 'Creating account...'
+              : 'Create account'}
+          </span>
 
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M5 12h14" />
-            <path d="m13 6 6 6-6 6" />
-          </svg>
+          {!isSubmitting && (
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M5 12h14" />
+              <path d="m13 6 6 6-6 6" />
+            </svg>
+          )}
         </button>
 
         <div
@@ -274,7 +383,9 @@ export default function RegisterPage({
           role="status"
           aria-live="polite"
         >
-          {formStatus}
+          {isSubmitting
+            ? 'Please wait while your account is created.'
+            : null}
         </div>
       </form>
     </AuthLayout>

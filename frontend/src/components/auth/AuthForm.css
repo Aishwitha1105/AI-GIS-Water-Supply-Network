@@ -458,4 +458,16 @@ button.auth-form-link:focus-visible {
 button.auth-form-link:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}/* Successful account registration notification */
+
+.auth-form-success {
+  padding: 12px 14px;
+  border: 1px solid rgba(22, 163, 74, 0.25);
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.08);
+  color: #166534;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }

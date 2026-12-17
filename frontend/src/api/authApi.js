@@ -15,10 +15,20 @@ export function createAuthApi(client) {
     })
   }
 
-  function register(email, password, { signal } = {}) {
+  function register(
+    {
+      first_name,
+      last_name = null,
+      email,
+      password,
+    },
+    { signal } = {},
+  ) {
     return client.request('/auth/register', {
       method: 'POST',
       body: {
+        first_name,
+        last_name,
         email,
         password,
       },

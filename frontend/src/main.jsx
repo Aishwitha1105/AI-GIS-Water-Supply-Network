@@ -23,6 +23,12 @@ async function startApplication() {
     )
 
     const {
+      createRegistrationOperation,
+    } = await import(
+      './features/auth/registrationOperation.js'
+    )
+
+    const {
       default: AuthProvider,
     } = await import(
       './context/AuthProvider.jsx'
@@ -33,10 +39,17 @@ async function startApplication() {
       apiClient,
     })
 
+    const registrationOperation =
+      createRegistrationOperation(authApi)
+
     root.render(
       <StrictMode>
         <AuthProvider runtime={runtime}>
-          <App />
+          <App
+            registrationOperation={
+              registrationOperation
+            }
+          />
         </AuthProvider>
       </StrictMode>,
     )

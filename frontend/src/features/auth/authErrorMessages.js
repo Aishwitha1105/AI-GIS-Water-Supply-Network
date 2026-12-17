@@ -113,6 +113,23 @@ export function getAuthErrorMessage(
   }
 
   switch (error.code) {
+    case 'INVALID_FIRST_NAME':
+  if (context === AUTH_ERROR_CONTEXT.REGISTRATION) {
+    return createResult(
+      'Enter a valid first name.',
+    )
+  }
+
+  return createResult(getFallbackMessage(context))
+
+case 'INVALID_LAST_NAME':
+  if (context === AUTH_ERROR_CONTEXT.REGISTRATION) {
+    return createResult(
+      'Enter a valid last name or leave it empty.',
+    )
+  }
+
+  return createResult(getFallbackMessage(context))
     case 'INVALID_EMAIL':
       return createResult(MESSAGES.INVALID_EMAIL)
 

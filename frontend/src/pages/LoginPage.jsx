@@ -22,13 +22,15 @@ import {
 
 export default function LoginPage({
   onNavigateToRegister,
+  registrationEmail = '',
+  onClearRegistrationNotice,
 }) {
   const {
     login,
     isAuthenticating,
   } = useAuth()
-
-  const [email, setEmail] = useState('')
+const [email, setEmail] =
+  useState(registrationEmail)
   const [password, setPassword] = useState('')
 
   const [errors, setErrors] = useState({
@@ -48,7 +50,9 @@ export default function LoginPage({
     isSubmitting || isAuthenticating
 
   function handleEmailChange(event) {
-    setEmail(event.target.value)
+  setEmail(event.target.value)
+
+  onClearRegistrationNotice?.()
 
     setErrors(current => ({
       ...current,
@@ -104,9 +108,11 @@ export default function LoginPage({
       return
     }
 
-    submissionLock.current = true
+   submissionLock.current = true
 
-    setIsSubmitting(true)
+onClearRegistrationNotice?.()
+
+setIsSubmitting(true)
 
     setEmail(emailResult.value)
 
@@ -157,6 +163,16 @@ export default function LoginPage({
         aria-busy={busy}
         noValidate
       >
+        {registrationEmail && (
+  <div
+    className="auth-form-success"
+    role="status"
+    aria-live="polite"
+  >
+    Account created successfully.
+    Please sign in to continue.
+  </div>
+)}
         <AuthTextField
           id="login-email"
           name="email"
