@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 
 import AuthLayout from '../layouts/AuthLayout.jsx'
@@ -14,15 +15,24 @@ import {
   validatePasswordConfirmation,
 } from '../features/auth/authFormValidation.js'
 
+import {
+  validateFirstName,
+  validateLastName,
+} from '../features/auth/nameValidation.js'
+
 export default function RegisterPage({
   onNavigateToLogin,
 }) {
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] =
     useState('')
 
   const [errors, setErrors] = useState({
+    firstName: null,
+    lastName: null,
     email: null,
     password: null,
     confirmation: null,
@@ -30,6 +40,28 @@ export default function RegisterPage({
 
   const [formStatus, setFormStatus] =
     useState(null)
+
+  function handleFirstNameChange(event) {
+    setFirstName(event.target.value)
+
+    setErrors(current => ({
+      ...current,
+      firstName: null,
+    }))
+
+    setFormStatus(null)
+  }
+
+  function handleLastNameChange(event) {
+    setLastName(event.target.value)
+
+    setErrors(current => ({
+      ...current,
+      lastName: null,
+    }))
+
+    setFormStatus(null)
+  }
 
   function handleEmailChange(event) {
     setEmail(event.target.value)
@@ -70,7 +102,14 @@ export default function RegisterPage({
 
     setFormStatus(null)
 
-    const emailResult = validateEmail(email)
+    const firstNameResult =
+      validateFirstName(firstName)
+
+    const lastNameResult =
+      validateLastName(lastName)
+
+    const emailResult =
+      validateEmail(email)
 
     const passwordResult =
       validateRegistrationPassword(password)
@@ -82,35 +121,36 @@ export default function RegisterPage({
       )
 
     setErrors({
+      firstName: firstNameResult.message,
+      lastName: lastNameResult.message,
       email: emailResult.message,
       password: passwordResult.message,
       confirmation: confirmationResult.message,
     })
 
-    if (!emailResult.valid) {
+    const validationResults = [
+      ['first_name', firstNameResult],
+      ['last_name', lastNameResult],
+      ['email', emailResult],
+      ['password', passwordResult],
+      ['confirmation', confirmationResult],
+    ]
+
+    const firstInvalidField =
+      validationResults.find(
+        ([, result]) => !result.valid,
+      )
+
+    if (firstInvalidField) {
       event.currentTarget.elements
-        .namedItem('email')
+        .namedItem(firstInvalidField[0])
         ?.focus()
 
       return
     }
 
-    if (!passwordResult.valid) {
-      event.currentTarget.elements
-        .namedItem('password')
-        ?.focus()
-
-      return
-    }
-
-    if (!confirmationResult.valid) {
-      event.currentTarget.elements
-        .namedItem('confirmation')
-        ?.focus()
-
-      return
-    }
-
+    setFirstName(firstNameResult.value)
+    setLastName(lastNameResult.value ?? '')
     setEmail(emailResult.value)
 
     setPassword('')
@@ -143,6 +183,31 @@ export default function RegisterPage({
         onSubmit={handleSubmit}
         noValidate
       >
+        <AuthTextField
+          id="register-first-name"
+          name="first_name"
+          label="First name"
+          value={firstName}
+          onChange={handleFirstNameChange}
+          error={errors.firstName}
+          placeholder="Enter your first name"
+          autoComplete="given-name"
+          inputMode="text"
+          required
+        />
+
+        <AuthTextField
+          id="register-last-name"
+          name="last_name"
+          label="Last name (optional)"
+          value={lastName}
+          onChange={handleLastNameChange}
+          error={errors.lastName}
+          placeholder="Enter your last name"
+          autoComplete="family-name"
+          inputMode="text"
+        />
+
         <AuthTextField
           id="register-email"
           name="email"
