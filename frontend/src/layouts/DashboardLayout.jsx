@@ -15,7 +15,7 @@ import { useAuth } from '../hooks/useAuth.js'
 import Sidebar from '../components/dashboard/Sidebar.jsx'
 import DashboardHeader from '../components/dashboard/DashboardHeader.jsx'
 import NetworkWorkspace from '../pages/dashboard/NetworkWorkspace.jsx'
-
+import RegionalWorkspace from '../pages/dashboard/RegionalWorkspace.jsx'
 import {
   getDashboardConfig,
 } from '../features/dashboard/dashboardConfig.js'
@@ -220,7 +220,13 @@ export default function DashboardLayout({
       'municipality_officer',
       'field_engineer',
     ].includes(user.role_code) ? (
-    <NetworkWorkspace />
+     <NetworkWorkspace />
+  ) : selectedModule.id === 'regional' &&
+    [
+      'admin',
+      'municipality_officer',
+    ].includes(user.role_code) ? (
+    <RegionalWorkspace />
   ) : (
     <PendingModule
       module={selectedModule}
