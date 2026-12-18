@@ -278,7 +278,7 @@ await test(
                 ).toISOString()
             }
         );
-        
+
 const get = async route => success(
     await request('GET', route, admin)
 );
@@ -618,7 +618,7 @@ for (const method of [
                 }
             );
         }
-       
+
 for (const [index, role] of [
     [0, 'municipality_officer'],
     [1, 'field_engineer']
@@ -694,7 +694,7 @@ await test(
                 );
             }
         );
-        
+
 await test(
     'Regional and infrastructure APIs share a per-user rate limit',
     async () => {
