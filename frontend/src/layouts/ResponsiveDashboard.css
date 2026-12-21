@@ -1,0 +1,393 @@
+/* AquaGrid responsive refinements.
+   Loaded after DashboardLayout.css and Dashboard.css.
+   Keep the 900px threshold in sync with DashboardLayout.jsx. */
+
+/* Permit workspace content to shrink; do not hide document overflow to
+   disguise layout problems. Wide data tables scroll in their own wrappers. */
+.aquagrid .ag-main,
+.aquagrid .ag-workspace,
+.aquagrid .ag-board-content,
+.aquagrid .ag-board-content > *,
+.aquagrid .ag-board-content :is(.op-content, .op-panel, .op-form, .op-form-grid, .op-details, .rp-card, .rp-filter, .cw-card, .cw-grid) {
+  min-width: 0;
+}
+
+.aquagrid .ag-board-content {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.aquagrid .op-content {
+  min-inline-size: 0;
+}
+
+.aquagrid .ag-board-content :is(.op-table-wrap, .rp-table-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.aquagrid .ag-board-content .op-table {
+  min-width: 640px;
+}
+
+.aquagrid .ag-board-content .op-table .op-button {
+  white-space: nowrap;
+  min-width: 56px;
+}
+
+.aquagrid .ag-board-content .op-details dd {
+  overflow-wrap: anywhere;
+}
+
+/* Preserve the keyboard-accessible skip link, but don't show it unless focused. */
+.aquagrid .ag-skip-link:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.aquagrid .ag-main:focus-visible {
+  outline: 2px solid var(--ag-teal);
+  outline-offset: 3px;
+}
+
+.aquagrid :is(.ag-icon-button, .ag-profile-button, .ag-intelligence-rail):focus-visible {
+  outline: 3px solid #145d65;
+  outline-offset: 2px;
+}
+
+.aquagrid .ag-sidebar :is(.ag-nav-item, .ag-signout, .ag-nav-close):focus-visible {
+  outline: 3px solid #a5f3ee;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1350px) {
+  .aquagrid .ag-intelligence-rail {
+    display: flex;
+    writing-mode: horizontal-tb;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 900px) {
+  .aquagrid,
+  .aquagrid.ag-sidebar-closed {
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(8px, 2.5vw, 14px);
+    gap: 12px;
+    background-attachment: scroll;
+  }
+
+  .aquagrid .ag-main {
+    gap: 12px;
+  }
+
+  /* Inline disclosure below the header, not a modal overlay. */
+  .aquagrid .ag-sidebar-compact {
+    box-sizing: border-box;
+    position: static;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    max-height: min(58dvh, 480px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 12px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+
+  .ag-sidebar-compact .ag-brand {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding: 4px;
+  }
+
+  .aquagrid .ag-nav-close {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, .3);
+    border-radius: 9px;
+    color: #fff;
+    background: rgba(255, 255, 255, .1);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .ag-sidebar-compact .ag-sidebar-role {
+    padding: 10px 12px;
+  }
+
+  .ag-sidebar-compact .ag-navigation {
+    gap: 6px;
+  }
+
+  .aquagrid .ag-sidebar-compact .ag-nav-item {
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+
+  .aquagrid .ag-sidebar-compact .ag-nav-title {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .aquagrid .ag-sidebar-compact .ag-nav-description {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .aquagrid .ag-sidebar-compact .ag-signout {
+    min-height: 44px;
+  }
+
+  .aquagrid .ag-header {
+    min-height: 0;
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 16px;
+  }
+
+  .aquagrid .ag-header-leading {
+    flex: 1;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .aquagrid .ag-header-identity {
+    overflow-wrap: anywhere;
+  }
+
+  .aquagrid .ag-header-title {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .aquagrid .ag-header-subtitle {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .aquagrid .ag-icon-button,
+  .aquagrid .ag-profile-button {
+    box-sizing: border-box;
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .aquagrid .ag-profile-button {
+    padding: 2px;
+  }
+
+  .aquagrid .ag-avatar {
+    height: 40px;
+    width: 40px;
+  }
+
+  .aquagrid .ag-notifications {
+    margin: 0;
+  }
+
+  .aquagrid .ag-notification-toggle {
+    min-height: 44px;
+  }
+
+  .aquagrid .ag-notification-panel {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .aquagrid .ag-workspace-heading {
+    gap: 10px;
+    padding: 5px 3px;
+  }
+
+  .aquagrid .ag-workspace-heading h1 {
+    line-height: 1.2;
+    font-size: clamp(22px, 4.5vw, 30px);
+    letter-spacing: -.6px;
+    overflow-wrap: anywhere;
+  }
+
+  .aquagrid .ag-workspace-heading p {
+    margin-top: 6px;
+  }
+
+  .aquagrid .ag-board-content {
+    padding: clamp(12px, 2.5vw, 18px);
+    gap: 12px;
+  }
+
+  .aquagrid .ag-board-banner {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .aquagrid .ag-board-content :is(.op-field input, .op-field select, .op-field textarea, .cw-workspace input, .cw-workspace select, .cw-workspace textarea, .rp-filter input, .rp-filter select) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+
+  .aquagrid .ag-board-content :is(.op-button, .cw-workspace button, .rp-primary, .rp-secondary) {
+    min-height: 44px;
+  }
+
+  .aquagrid .ag-board-content :is(.op-pagination, .cw-pagination) {
+    flex-wrap: wrap;
+  }
+
+  .aquagrid .ag-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .aquagrid .ag-board,
+  .aquagrid .ag-intelligence-panel {
+    border-radius: 16px;
+  }
+
+  .aquagrid .ag-board-content :is(.op-form-grid, .op-details, .cw-grid, .rp-filter) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aquagrid .ag-board-content :is(.op-panel, .cw-card, .rp-card) {
+    padding: 12px;
+  }
+
+  .aquagrid .ag-board-content .op-filter {
+    max-width: 100%;
+  }
+
+  .aquagrid .ag-board-content :is(.cw-pagination, .op-pagination) {
+    justify-content: flex-start;
+  }
+}
+
+/* Keep the root and nested grid tracks inside the real viewport. */
+html:has(.aquagrid),
+body:has(.aquagrid),
+#root:has(.aquagrid) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+body:has(.aquagrid),
+#root:has(.aquagrid) {
+  margin: 0;
+  padding: 0;
+}
+.aquagrid {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.aquagrid .ag-main,
+.aquagrid .ag-workspace,
+.aquagrid .ag-board,
+.aquagrid .ag-board-content {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.aquagrid .ag-workspace-heading > div:first-child,
+.aquagrid .ag-board-banner > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aquagrid .ov-root,
+.aquagrid .ov-card,
+.aquagrid .ov-assessment,
+.aquagrid .ov-breakdown,
+.aquagrid .ov-records {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+.aquagrid .ov-root :is(.ov-metrics, .ov-pair, .ov-assets, .ov-links, .ov-head > div, .ov-section-head > *, .ov-links button > div) {
+  min-width: 0;
+  max-width: 100%;
+}
+.aquagrid .ov-root :is(h2,h3,h4,p,span,dt,dd) {
+  overflow-wrap: anywhere;
+}
+
+/* The toggle and panel precede the board in the DOM. On wide screens,
+   explicitly place them in the right column; at smaller sizes keep DOM order. */
+@media (min-width: 1351px) {
+  .aquagrid .ag-workspace {
+    grid-template-columns: minmax(0, 1fr) 36px minmax(240px, 285px);
+  }
+  .aquagrid .ag-workspace.ag-intelligence-closed {
+    grid-template-columns: minmax(0, 1fr) 36px;
+  }
+  .aquagrid .ag-workspace > .ag-board { grid-column: 1; grid-row: 1; }
+  .aquagrid .ag-workspace > .ag-intelligence-rail { grid-column: 2; grid-row: 1; }
+  .aquagrid .ag-workspace > .ag-intelligence-panel { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 1350px) {
+  .aquagrid .ag-workspace,
+  .aquagrid .ag-workspace.ag-intelligence-closed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aquagrid .ag-workspace > * { min-width: 0; }
+  .aquagrid .ag-workspace > .ag-intelligence-rail {
+    padding: 12px;
+    writing-mode: horizontal-tb;
+  }
+}
+
+.aquagrid .ag-feed { align-self: start; min-width: 0; overflow-wrap: anywhere; }
+.aquagrid .ag-feed-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.aquagrid .ag-feed-header h2 { font-size: 18px; margin: 0; min-width: 0; }
+.aquagrid .ag-feed-scope { font-size: 12px; color: var(--ag-muted); margin: 8px 0 0; }
+.aquagrid .ag-feed .ag-intelligence-items { margin-top: 14px; grid-template-columns: minmax(0,1fr); }
+.aquagrid .ag-feed-item { display: grid; gap: 5px; min-width: 0; padding: 12px; }
+.aquagrid .ag-feed-item h3 { font-size: 13px; line-height: 1.4; margin: 0; }
+.aquagrid .ag-feed-item strong { font-size: 21px; line-height: 1.2; color: var(--ag-navy); overflow-wrap: anywhere; }
+.aquagrid .ag-feed-item p { font-size: 12px; margin: 0; }
+.aquagrid .ag-feed-refresh,
+.aquagrid .ag-feed-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  width: fit-content; max-width: 100%; min-height: 36px;
+  font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+  color: #126e75; background: #fff; border: 1px solid #b6d0d4;
+  border-radius: 8px; padding: 7px 9px;
+}
+.aquagrid .ag-feed-refresh:disabled { opacity: .55; cursor: default; }
+.aquagrid .ag-feed :is(button):focus-visible { outline: 3px solid #16878b; outline-offset: 2px; }
+.aquagrid .ag-feed-message,
+.aquagrid .ag-feed-error,
+.aquagrid .ag-feed-note {
+  padding: 10px; border-radius: 8px; margin: 12px 0 0;
+  font-size: 12px; line-height: 1.5; background: #e6f2f3; color: #285a65;
+}
+.aquagrid .ag-feed-error { background: #fff0f0; color: #973c32; }
+.aquagrid .ag-feed-note { display: flex; gap: 8px; align-items: flex-start; }
+.aquagrid .ag-feed-note svg { flex-shrink: 0; }
+@media (min-width: 601px) and (max-width: 1350px) {
+  .aquagrid .ag-feed .ag-intelligence-items { grid-template-columns: repeat(auto-fit,minmax(min(100%,185px),1fr)); }
+}
+@media (max-width: 600px) {
+  .aquagrid .ov-root .ov-pair,
+  .aquagrid .ov-root .ov-links { grid-template-columns: minmax(0,1fr); }
+  .aquagrid .ov-root .ov-metrics,
+  .aquagrid .ov-root .ov-assets { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .aquagrid .ov-root .ov-head { align-items: flex-start; }
+  .aquagrid .ag-feed :is(button) { min-height: 44px; }
+  .aquagrid .ag-notification-panel { width: 100%; }
+}
+@media (max-width: 480px) {
+  .aquagrid .ov-root .ov-metrics { grid-template-columns: minmax(0,1fr); }
+}

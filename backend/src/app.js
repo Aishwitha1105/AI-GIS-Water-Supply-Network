@@ -19,6 +19,20 @@ const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const networkRoutes = require("./routes/networkRoutes");
 const regionalRoutes = require("./routes/regionalRoutes");
+const monitoringRoutes = require("./routes/monitoringRoutes");
+const pipelineAnalyticsRoutes = require("./routes/pipelineAnalyticsRoutes");
+const forecastingRoutes = require("./routes/forecastingRoutes");
+const planningRoutes = require("./routes/planningRoutes");
+const operationsRoutes = require("./routes/operationsRoutes");
+const staffRoutes = require("./routes/staffRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
+const waterServicesRoutes = require("./routes/waterServicesRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
+const accountRoutes = require("./routes/accountRoutes");
+const complaintEvidenceRoutes = require("./routes/complaintEvidenceRoutes");
+const reportsRoutes = require("./routes/reportsRoutes");
+
+const complaintPhotoJsonGate = require("./middleware/complaintPhotoJsonGate");
 const app = express();
 
 app.disable("x-powered-by");
@@ -71,16 +85,28 @@ app.use(cors({
     maxAge: 600
 }));
 
-app.use(express.json({
-    limit: "100kb",
-    strict: true
-}));
-
+app.use(
+    complaintPhotoJsonGate(
+        express.json({ limit: "100kb" })
+    )
+);
 // Application routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/network", networkRoutes);
 app.use("/api/regional", regionalRoutes);
+app.use("/api/monitoring", monitoringRoutes);
+app.use("/api/analytics/pipelines", pipelineAnalyticsRoutes);
+app.use("/api/forecasting", forecastingRoutes);
+app.use("/api/planning", planningRoutes);
+app.use("/api/operations", operationsRoutes);
+app.use("/api/staff", staffRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/water-services", waterServicesRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/account", accountRoutes);
+app.use("/api/complaint-evidence", complaintEvidenceRoutes);
+app.use("/api/reports", reportsRoutes);
 // Final error-handling middleware
 app.use(notFound);
 app.use(errorHandler);

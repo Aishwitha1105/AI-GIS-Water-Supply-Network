@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-"test": "node --test tests/adminValidation.test.js tests/password.test.js tests/rateLimit.test.js tests/token.test.js tests/networkValidation.test.js tests/nameValidation.test.js tests/regionalValidation.test.js"
+    "test": "node --test tests/adminValidation.test.js tests/password.test.js tests/rateLimit.test.js tests/token.test.js tests/networkValidation.test.js tests/nameValidation.test.js tests/regionalValidation.test.js"
   },
   "keywords": [],
   "author": "",
@@ -20,6 +20,7 @@
     "express-validator": "^7.3.2",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
     "validator": "13.15.35"
   }
 }

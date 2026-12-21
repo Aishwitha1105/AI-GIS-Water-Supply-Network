@@ -1,71 +1,91 @@
-
-import { useState } from 'react'
+import { Component, lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react'
 
 import {
   PanelRightClose,
   PanelRightOpen,
-  ShieldCheck,
-  Database,
   Info,
-  UserRound,
   Layers3,
 } from 'lucide-react'
 
 import { useAuth } from '../hooks/useAuth.js'
 import Sidebar from '../components/dashboard/Sidebar.jsx'
 import DashboardHeader from '../components/dashboard/DashboardHeader.jsx'
-import NetworkWorkspace from '../pages/dashboard/NetworkWorkspace.jsx'
-import RegionalWorkspace from '../pages/dashboard/RegionalWorkspace.jsx'
+import NotificationBell from '../components/dashboard/NotificationBell.jsx'
+import IntelligenceFeed from '../components/dashboard/IntelligenceFeed.jsx'
+import DashboardOverview from '../pages/dashboard/DashboardOverview.jsx'
 import {
   getDashboardConfig,
 } from '../features/dashboard/dashboardConfig.js'
 
 import './DashboardLayout.css'
 import '../components/dashboard/Dashboard.css'
+import './ResponsiveDashboard.css'
 
-function ProfileOverview({ user, config }) {
-  const name = [
-    user.first_name,
-    user.last_name,
-  ].filter(Boolean).join(' ')
+// Keep the overview, navigation and notifications available immediately.
+// Workspace code and its dependencies are loaded when the user opens that module.
+const AccountProfileWorkspace = lazy(() => import('../pages/dashboard/AccountProfileWorkspace.jsx'))
+const NetworkWorkspace = lazy(() => import('../pages/dashboard/NetworkWorkspace.jsx'))
+const RegionalWorkspace = lazy(() => import('../pages/dashboard/RegionalWorkspace.jsx'))
+const MonitoringWorkspace = lazy(() => import('../pages/dashboard/MonitoringWorkspace.jsx'))
+const AnalyticsWorkspace = lazy(() => import('../pages/dashboard/AnalyticsWorkspace.jsx'))
+const DemandWorkspace = lazy(() => import('../pages/dashboard/DemandWorkspace.jsx'))
+const ClimateWorkspace = lazy(() => import('../pages/dashboard/ClimateWorkspace.jsx'))
+const AdminUsersWorkspace = lazy(() => import('../pages/dashboard/AdminUsersWorkspace.jsx'))
+const StaffJurisdictionWorkspace = lazy(() => import('../pages/dashboard/StaffJurisdictionWorkspace.jsx'))
+const ReportsWorkspace = lazy(() => import('../pages/dashboard/ReportsWorkspace.jsx'))
 
+// These files share named workspace exports. Each dynamic import has a static
+// path so the production bundler can create and reuse the correct chunk.
+const AllocationWorkspace = lazy(() => import('../pages/dashboard/PlanningWorkspace.jsx')
+  .then((module) => ({ default: module.AllocationWorkspace })))
+const HydraulicWorkspace = lazy(() => import('../pages/dashboard/PlanningWorkspace.jsx')
+  .then((module) => ({ default: module.HydraulicWorkspace })))
+const ComplaintsWorkspace = lazy(() => import('../pages/dashboard/OperationsWorkspace.jsx')
+  .then((module) => ({ default: module.ComplaintsWorkspace })))
+const TrackingWorkspace = lazy(() => import('../pages/dashboard/OperationsWorkspace.jsx')
+  .then((module) => ({ default: module.TrackingWorkspace })))
+const MaintenanceWorkspace = lazy(() => import('../pages/dashboard/OperationsWorkspace.jsx')
+  .then((module) => ({ default: module.MaintenanceWorkspace })))
+const WaterInformationWorkspace = lazy(() => import('../pages/dashboard/CitizenWaterWorkspace.jsx')
+  .then((module) => ({ default: module.WaterInformationWorkspace })))
+const WaterAlertsWorkspace = lazy(() => import('../pages/dashboard/CitizenWaterWorkspace.jsx')
+  .then((module) => ({ default: module.WaterAlertsWorkspace })))
+
+function WorkspaceLoading({ label }) {
   return (
-    <section className="ag-placeholder">
-      <div className="ag-placeholder-icon">
-        <UserRound size={28} aria-hidden="true" />
-      </div>
-
-      <h2>My profile</h2>
-
-      <dl className="ag-profile-details">
-        <div>
-          <dt>Name</dt>
-          <dd>{name || 'Not provided'}</dd>
-        </div>
-
-        <div>
-          <dt>Email address</dt>
-          <dd>{user.email}</dd>
-        </div>
-
-        <div>
-          <dt>Account role</dt>
-          <dd>{config.roleLabel}</dd>
-        </div>
-
-        <div>
-          <dt>Account status</dt>
-          <dd>{user.active ? 'Active' : 'Inactive'}</dd>
-        </div>
-      </dl>
-
-      <p>
-        Profile editing and password management
-        will be connected in the account management
-        module.
-      </p>
+    <section className="ag-placeholder" role="status" aria-live="polite" aria-busy="true">
+      <p>Loading {label}…</p>
     </section>
   )
+}
+
+// Restrict loading/render failures to the selected workspace instead of losing
+// the entire dashboard. The boundary is reset by the account and module key.
+// React.lazy caches a rejected import; a page reload is the reliable recovery.
+class WorkspaceBoundary extends Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <section className="ag-placeholder" role="alert">
+        <h2>Workspace could not be loaded</h2>
+        <p>Try another module or reload the application. You may need to sign in again.</p>
+        {this.props.moduleId !== 'overview' && (
+          <button type="button" onClick={this.props.onOverview}>
+            Go to Overview
+          </button>
+        )}
+        <button type="button" onClick={() => window.location.reload()}>
+          Reload application
+        </button>
+      </section>
+    )
+  }
 }
 
 function PendingModule({ module }) {
@@ -87,24 +107,72 @@ function PendingModule({ module }) {
         <Info size={19} aria-hidden="true" />
 
         <span>
-          This module is awaiting integration.
-          Operational information will appear after
-          its authorized data services are connected.
+          This feature is not available yet.
         </span>
       </div>
     </section>
   )
 }
 
-export default function DashboardLayout({
-  children,
-  intelligence,
-}) {
-  const { user, logout } = useAuth()
+// Match the compact navigation breakpoint in ResponsiveDashboard.css.
+// Subscribe to viewport changes without changing the signed-in account or module.
+const COMPACT_QUERY = '(max-width: 900px)'
 
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [intelligenceOpen, setIntelligenceOpen] =
-    useState(true)
+function subscribeCompact(listener) {
+  const media = window.matchMedia(COMPACT_QUERY)
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
+
+function getCompactSnapshot() {
+  return window.matchMedia(COMPACT_QUERY).matches
+}
+
+function getServerCompactSnapshot() {
+  return false
+}
+
+export default function DashboardLayout() {
+  const { user, logout } = useAuth()
+  const [nameOverride, setNameOverride] = useState(null)
+  // Tie the display override to this exact authenticated user snapshot.
+  const headerUser = nameOverride && nameOverride.base === user ? nameOverride.profile : user
+  function profileUpdated(profile) {
+    if (String(profile.user_id) === String(user?.user_id) && profile.role_code === user?.role_code) {
+      setNameOverride({ base: user, profile })
+    }
+  }
+
+  const compact = useSyncExternalStore(
+    subscribeCompact,
+    getCompactSnapshot,
+    getServerCompactSnapshot,
+  )
+  const navigationToggleRef = useRef(null)
+  const intelligenceToggleRef = useRef(null)
+
+  // Separate preferences prevent a mobile menu toggle from closing desktop navigation.
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [desktopIntelligenceOpen, setDesktopIntelligenceOpen] = useState(false)
+  const [mobileIntelligenceOpen, setMobileIntelligenceOpen] = useState(false)
+  const sidebarOpen = compact ? mobileSidebarOpen : desktopSidebarOpen
+  const intelligenceOpen = compact ? mobileIntelligenceOpen : desktopIntelligenceOpen
+
+  function toggleSidebar() {
+    if (compact) setMobileSidebarOpen((current) => !current)
+    else setDesktopSidebarOpen((current) => !current)
+  }
+
+  function toggleIntelligence() {
+    if (compact) setMobileIntelligenceOpen((current) => !current)
+    else setDesktopIntelligenceOpen((current) => !current)
+  }
+
+  function closeMobileNavigation() {
+    setMobileSidebarOpen(false)
+    navigationToggleRef.current?.focus()
+  }
 
   const [activeModule, setActiveModule] =
     useState('overview')
@@ -135,7 +203,16 @@ export default function DashboardLayout({
       )
     ) {
       setActiveModule(id)
+      if (compact && mobileSidebarOpen) closeMobileNavigation()
     }
+  }
+
+  function selectFromFeed(id) {
+    if (!config.modules.some(module => module.id === id)) return
+    selectModule(id)
+    if (compact) setMobileIntelligenceOpen(false)
+    else setDesktopIntelligenceOpen(false)
+    intelligenceToggleRef.current?.focus()
   }
 
   return (
@@ -150,7 +227,7 @@ export default function DashboardLayout({
         Skip to workspace
       </a>
 
-      {sidebarOpen && (
+      {!compact && sidebarOpen && (
         <Sidebar
           config={config}
           activeModule={selectedModule.id}
@@ -159,17 +236,29 @@ export default function DashboardLayout({
         />
       )}
 
-      <main className="ag-main" id="ag-content">
+      <main className="ag-main" id="ag-content" tabIndex={-1}>
         <DashboardHeader
-          user={user}
+          user={headerUser}
           config={config}
           moduleLabel={selectedModule.label}
           sidebarOpen={sidebarOpen}
-          onToggleSidebar={() =>
-            setSidebarOpen((current) => !current)
-          }
+          navigationToggleRef={navigationToggleRef}
+          onToggleSidebar={toggleSidebar}
           onOpenProfile={() => selectModule('profile')}
         />
+
+        {compact && sidebarOpen && (
+          <Sidebar
+            compact
+            config={config}
+            activeModule={selectedModule.id}
+            onSelectModule={selectModule}
+            onLogout={logout}
+            onClose={closeMobileNavigation}
+          />
+        )}
+
+        <NotificationBell modules={config.modules} onSelectModule={selectModule} />
 
         <div className="ag-workspace-heading">
           <div>
@@ -184,7 +273,7 @@ export default function DashboardLayout({
 
           <div className="ag-environment">
             <span className="ag-environment-dot" />
-            Research environment
+            Research workspace
           </div>
         </div>
 
@@ -196,61 +285,18 @@ export default function DashboardLayout({
               : 'ag-intelligence-closed',
           ].filter(Boolean).join(' ')}
         >
-          <section
-            className="ag-board ag-glass"
-            aria-label={selectedModule.label}
-          >
-            <div className="ag-board-banner">
-  <span>  {selectedModule.id === 'overview'
-             ? config.boardLabel
- : selectedModule.label}
- </span><span>Decision support</span>
-</div>
-<div className="ag-board-content">
-  {selectedModule.id === 'overview' ? (
-    children({ selectModule })
-  ) : selectedModule.id === 'profile' ? (
-    <ProfileOverview
-      user={user}
-      config={config}
-    />
-  ) : selectedModule.id === 'network' &&
-    [
-      'admin',
-      'municipality_officer',
-      'field_engineer',
-    ].includes(user.role_code) ? (
-     <NetworkWorkspace />
-  ) : selectedModule.id === 'regional' &&
-    [
-      'admin',
-      'municipality_officer',
-    ].includes(user.role_code) ? (
-    <RegionalWorkspace />
-  ) : (
-    <PendingModule
-      module={selectedModule}
-    />
-  )}
-</div>
-
-          </section>
-
           <button
             type="button"
             className="ag-intelligence-rail"
+            ref={intelligenceToggleRef}
             aria-label={
               intelligenceOpen
                 ? 'Hide intelligence centre'
                 : 'Show intelligence centre'
             }
             aria-expanded={intelligenceOpen}
-            aria-controls="ag-intelligence"
-            onClick={() =>
-              setIntelligenceOpen(
-                (current) => !current
-              )
-            }
+            aria-controls={intelligenceOpen ? 'ag-intelligence' : undefined}
+            onClick={toggleIntelligence}
           >
             {intelligenceOpen ? (
               <PanelRightClose
@@ -264,74 +310,141 @@ export default function DashboardLayout({
               />
             )}
 
-            <span>Intelligence feed</span>
+            <span>{intelligenceOpen ? 'Hide intelligence feed' : 'Show intelligence feed'}</span>
           </button>
 
           {intelligenceOpen && (
-            <aside
-              className="ag-intelligence-panel ag-glass"
-              id="ag-intelligence"
-              aria-label={config.intelligenceTitle}
-            >
-              <span className="ag-eyebrow">
-                Context and insights
-              </span>
-
-              <h2>{config.intelligenceTitle}</h2>
-
-              <p className="ag-intelligence-subtitle">
-                {config.roleLabel} workspace
-              </p>
-
-              <div className="ag-intelligence-items">
-                <article className="ag-insight">
-                  <ShieldCheck
-                    size={21}
-                    aria-hidden="true"
-                  />
-
-                  <div>
-                    <strong>Authenticated access</strong>
-                    <p>{config.roleLabel}</p>
-                  </div>
-                </article>
-
-                <article className="ag-insight">
-                  <Database
-                    size={21}
-                    aria-hidden="true"
-                  />
-
-                  <div>
-                    <strong>Data integration</strong>
-
-<p>
-  {config.modules.some(
-    module => module.id === 'network'
-  )
-    ? 'GIS network service available'
-    : 'Service modules pending'}
-</p>
-                  </div>
-                </article>
-
-                {intelligence}
-              </div>
-
-              <div className="ag-research-note">
-                <Info size={20} aria-hidden="true" />
-
-                <strong>Research environment</strong>
-
-                <p>
-                  This workspace does not control
-                  physical water infrastructure.
-                  Engineering decisions require
-                  appropriate human review.
-                </p>
-              </div>
-            </aside>
+            <IntelligenceFeed
+              key={JSON.stringify([user.user_id, user.role_code, selectedModule.id])}
+              user={user}
+              modules={config.modules}
+              title={config.intelligenceTitle}
+              onSelectModule={selectFromFeed}
+            />
           )}
+
+          <section
+            className="ag-board ag-glass"
+            aria-label={selectedModule.label}
+          >
+            <div className="ag-board-banner">
+              <span>
+                {selectedModule.id === 'overview'
+                  ? config.boardLabel
+                  : selectedModule.label}
+              </span>
+              <span>Decision support</span>
+            </div>
+
+            <div className="ag-board-content">
+              <WorkspaceBoundary
+                key={JSON.stringify([user.user_id, user.role_code, selectedModule.id])}
+                moduleId={selectedModule.id}
+                onOverview={() => selectModule('overview')}
+              >
+                <Suspense fallback={<WorkspaceLoading label={selectedModule.label} />}>
+                  {selectedModule.id === 'overview' ? (
+                    <DashboardOverview modules={config.modules} onSelectModule={selectModule} />
+                  ) : selectedModule.id === 'reports' &&
+                    ['admin', 'municipality_officer'].includes(user.role_code) ? (
+                    <ReportsWorkspace />
+                  ) : selectedModule.id === 'profile' ? (
+                    <AccountProfileWorkspace onProfileUpdated={profileUpdated} />
+                  ) : selectedModule.id === 'network' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                      'field_engineer',
+                    ].includes(user.role_code) ? (
+                    <NetworkWorkspace />
+                  ) : selectedModule.id === 'regional' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                    ].includes(user.role_code) ? (
+                    <RegionalWorkspace />
+                  ) : selectedModule.id === 'monitoring' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                      'field_engineer',
+                    ].includes(user.role_code) ? (
+                    <MonitoringWorkspace />
+                  ) : selectedModule.id === 'analytics' &&
+                    [
+                      'admin',
+                      'field_engineer',
+                    ].includes(user.role_code) ? (
+                    <AnalyticsWorkspace />
+                  ) : selectedModule.id === 'demand' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                    ].includes(user.role_code) ? (
+                    <DemandWorkspace />
+                  ) : selectedModule.id === 'climate' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                    ].includes(user.role_code) ? (
+                    <ClimateWorkspace />
+                  ) : selectedModule.id === 'allocation' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                    ].includes(user.role_code) ? (
+                    <AllocationWorkspace />
+                  ) : selectedModule.id === 'hydraulic' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                    ].includes(user.role_code) ? (
+                    <HydraulicWorkspace />
+                  ) : selectedModule.id === 'complaints' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                      'field_engineer',
+                      'citizen',
+                    ].includes(user.role_code) ? (
+                    <ComplaintsWorkspace />
+                  ) : selectedModule.id === 'supply' &&
+                    user.role_code === 'citizen' ? (
+                    <WaterInformationWorkspace />
+                  ) : selectedModule.id === 'alerts' &&
+                    ['citizen', 'admin', 'municipality_officer'].includes(user.role_code) ? (
+                    <WaterAlertsWorkspace />
+                  ) : selectedModule.id === 'tracking' &&
+                    user.role_code === 'citizen' ? (
+                    <TrackingWorkspace />
+                  ) : selectedModule.id === 'maintenance' &&
+                    [
+                      'admin',
+                      'municipality_officer',
+                      'field_engineer',
+                    ].includes(user.role_code) ? (
+                    <MaintenanceWorkspace />
+                  ) : selectedModule.id === 'users' &&
+                    user.role_code === 'admin' ? (
+                    <AdminUsersWorkspace />
+                  ) : selectedModule.id === 'staff_admin' &&
+                    user.role_code === 'admin' ? (
+                    <StaffJurisdictionWorkspace />
+                  ) : selectedModule.id === 'staff_application' &&
+                    user.role_code === 'citizen' ? (
+                    <StaffJurisdictionWorkspace />
+                  ) : selectedModule.id === 'staff_jurisdiction' &&
+                    ['municipality_officer', 'field_engineer'].includes(user.role_code) ? (
+                    <StaffJurisdictionWorkspace />
+                  ) : (
+                    <PendingModule
+                      module={selectedModule}
+                    />
+                  )}
+                </Suspense>
+              </WorkspaceBoundary>
+            </div>
+          </section>
         </div>
 
         <footer className="ag-footer">

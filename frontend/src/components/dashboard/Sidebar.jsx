@@ -1,14 +1,23 @@
-
 export default function Sidebar({
   config,
   activeModule,
   onSelectModule,
   onLogout,
+  compact = false,
+  onClose,
 }) {
   return (
     <aside
-      className="ag-sidebar"
+      className={compact ? 'ag-sidebar ag-sidebar-compact' : 'ag-sidebar'}
       id="aquagrid-navigation"
+      aria-label="Workspace menu"
+      onKeyDown={compact ? (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          onClose?.()
+        }
+      } : undefined}
     >
       <div className="ag-brand">
         <div>
@@ -20,6 +29,11 @@ export default function Sidebar({
             GIS and Analytics
           </p>
         </div>
+        {compact && (
+          <button type="button" className="ag-nav-close" onClick={onClose}>
+            Close menu
+          </button>
+        )}
       </div>
 
       <div className="ag-sidebar-role">

@@ -1,0 +1,284 @@
+
+.wi-workspace {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  color: var(--ag-navy, #102c46);
+}
+
+.wi-workspace h2,
+.wi-workspace h3,
+.wi-workspace p {
+  margin: 0;
+}
+
+.wi-heading {
+  display: grid;
+  gap: 7px;
+}
+
+.wi-heading h2 {
+  font-size: 1.45rem;
+  font-weight: 650;
+}
+
+.wi-heading p {
+  color: var(--ag-muted, #526579);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.wi-notice {
+  display: grid;
+  gap: 7px;
+  padding: 15px 17px;
+  border: 1px solid rgba(20, 125, 133, 0.18);
+  border-left: 3px solid #147d85;
+  border-radius: 10px;
+  background: rgba(20, 125, 133, 0.055);
+}
+
+.wi-notice p {
+  color: #526579;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.wi-metrics {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(140px, 1fr)
+  );
+  gap: 12px;
+}
+
+.wi-metric {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  padding: 17px;
+  border: 1px solid rgba(20, 125, 133, 0.13);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.64);
+}
+
+.wi-metric span {
+  color: #526579;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.wi-metric strong {
+  font-size: clamp(1.25rem, 2vw, 1.8rem);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.wi-metric small {
+  color: #526579;
+  font-size: 0.73rem;
+  line-height: 1.5;
+}
+
+.wi-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  min-width: 0;
+  border: 1px solid rgba(16, 44, 70, 0.1);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.48);
+}
+
+.wi-panel h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.wi-controls {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(155px, 1fr)
+  );
+  gap: 13px;
+}
+
+.wi-controls label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
+.wi-workspace select,
+.wi-workspace input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  color: #102c46;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(16, 44, 70, 0.18);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.wi-workspace button {
+  padding: 8px 13px;
+  border: 1px solid rgba(20, 125, 133, 0.22);
+  border-radius: 8px;
+  color: #14656c;
+  background: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.wi-workspace button:hover:not(:disabled) {
+  background: rgba(20, 125, 133, 0.09);
+}
+
+.wi-workspace button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wi-workspace :is(button, select, input):focus-visible {
+  outline: 2px solid #147d85;
+  outline-offset: 3px;
+}
+
+.wi-chart {
+  position: relative;
+  height: 290px;
+  min-width: 0;
+}
+
+.wi-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    2, minmax(0, 1fr)
+  );
+  gap: 15px;
+}
+
+.wi-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.wi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.wi-table th,
+.wi-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid rgba(16, 44, 70, 0.09);
+  vertical-align: top;
+}
+
+.wi-table th {
+  color: #526579;
+  font-weight: 600;
+  background: rgba(20, 125, 133, 0.045);
+}
+
+.wi-table tbody tr:hover {
+  background: rgba(20, 125, 133, 0.04);
+}
+
+.wi-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: #526579;
+}
+
+.wi-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+
+.wi-message {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 18px;
+  color: #526579;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: 9px;
+  font-size: 0.85rem;
+}
+
+.wi-error {
+  border: 1px solid rgba(208, 68, 68, 0.2);
+  color: #a63232;
+}
+
+.wi-details {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(150px, 1fr)
+  );
+  gap: 14px;
+  margin: 0;
+}
+
+.wi-details > div {
+  display: grid;
+  gap: 6px;
+}
+
+.wi-details dt {
+  color: #526579;
+  font-size: 0.78rem;
+}
+
+.wi-details dd {
+  margin: 0;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.wi-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.76rem;
+}
+
+.wi-category-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+@media (max-width: 900px) {
+  .wi-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .wi-panel {
+    padding: 13px;
+  }
+
+  .wi-chart {
+    height: 250px;
+  }
+
+  .wi-metrics {
+    grid-template-columns: repeat(
+      2, minmax(0, 1fr)
+    );
+  }
+}

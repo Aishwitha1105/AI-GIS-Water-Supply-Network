@@ -264,7 +264,7 @@ export default function AdminDashboard() {
 
           <div>
             <strong>Pipeline intelligence</strong>
-            <p>Risk assessment integration pending</p>
+            <p>Historical pipeline assessments available</p>
           </div>
         </article>
       }

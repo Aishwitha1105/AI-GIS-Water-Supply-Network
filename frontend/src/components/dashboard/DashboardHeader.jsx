@@ -1,4 +1,3 @@
-
 import {
   Menu,
   PanelLeftClose,
@@ -11,6 +10,7 @@ export default function DashboardHeader({
   moduleLabel,
   sidebarOpen,
   onToggleSidebar,
+  navigationToggleRef,
   onOpenProfile,
 }) {
   const name = [
@@ -33,13 +33,14 @@ export default function DashboardHeader({
         <button
           type="button"
           className="ag-icon-button"
+          ref={navigationToggleRef}
           aria-label={
             sidebarOpen
               ? 'Hide navigation'
               : 'Show navigation'
           }
           aria-expanded={sidebarOpen}
-          aria-controls="aquagrid-navigation"
+          aria-controls={sidebarOpen ? 'aquagrid-navigation' : undefined}
           onClick={onToggleSidebar}
         >
           {sidebarOpen ? (

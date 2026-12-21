@@ -99,6 +99,7 @@ export default function NetworkMap({
   selectedAsset,
   onSelectAsset,
   search,
+  pipeStyles = null,
 }) {
   const [view, setView] =
     useState(INITIAL_VIEW)
@@ -232,9 +233,18 @@ export default function NetworkMap({
     const matches =
       !query ||
       id.toLowerCase().includes(query)
+    const appearance =
+      layer === 'pipes' && pipeStyles
+        ? pipeStyles.get(id) ?? {
+            color: '#94a3b8',
+            label: 'No assessment record',
+            width: 2,
+          }
+        : null
 
     const color =
-      selected ? '#102c46' : COLORS[layer]
+      appearance?.color ??
+      (selected ? '#102c46' : COLORS[layer])
 
     function select() {
       onSelectAsset({
@@ -248,7 +258,9 @@ export default function NetworkMap({
       'data-network-asset': '',
       role: 'button',
       tabIndex: matches ? 0 : -1,
-      'aria-label': `${layer}: ${id}`,
+           'aria-label': appearance
+        ? `${layer}: ${id}, ${appearance.label}`
+        : `${layer}: ${id}`,
       'aria-pressed': selected,
       opacity: matches ? 1 : 0.12,
       className: 'network-map-asset',
@@ -286,12 +298,14 @@ export default function NetworkMap({
             points={points}
             fill="none"
             stroke={color}
-            strokeWidth={
+                       strokeWidth={
               selected
-                ? 4
-                : layer === 'pipes'
-                  ? 1.6
-                  : 2.8
+                ? (appearance ? 5 : 4)
+                : appearance
+                  ? appearance.width
+                  : layer === 'pipes'
+                    ? 1.6
+                    : 2.8
             }
             strokeDasharray={
               layer === 'pumps'
@@ -318,7 +332,11 @@ export default function NetworkMap({
 
     return (
       <g key={`${layer}:${id}`} {...common}>
-        <title>{id}</title>
+        <title>
+  {appearance
+    ? `${id} — ${appearance.label}`
+    : id}
+</title>
 
         <circle
           cx={x}
@@ -370,7 +388,11 @@ export default function NetworkMap({
     >
       <div className="network-map-heading">
         <div>
-          <h3>Network topology</h3>
+          <h3>
+  {pipeStyles
+    ? 'Pipeline assessment map'
+    : 'Network topology'}
+</h3>
           <p>Local Cartesian coordinates · metres</p>
         </div>
 
