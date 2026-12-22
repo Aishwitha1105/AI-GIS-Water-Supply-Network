@@ -526,7 +526,7 @@ function OperationsContent({ request, user, kind, tracking }) {
           {showCreate ? 'Close form' : complaints ? 'New complaint' : 'New work order'}
         </button>}
       </header>
-      <div className="op-notice">Project service requests · No notifications are sent to municipal authorities.</div>
+      <div className="op-notice">Project requests · Not sent to municipal authorities.</div>
       {role === 'municipality_officer' && catalogue && <p>Service district: {catalogue.service_district ?? 'Not confirmed'}</p>}
       {busy && <p role="status">Saving update… Please wait.</p>}
       {message && <div className={message.error ? 'op-error' : 'op-success'} role={message.error ? 'alert' : 'status'}>{message.text}</div>}

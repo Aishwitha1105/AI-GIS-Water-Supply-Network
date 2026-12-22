@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 
 import {
@@ -13,6 +12,7 @@ import {
   screen,
   fireEvent,
   waitFor,
+  within,
 } from '@testing-library/react'
 
 import {
@@ -148,7 +148,7 @@ function NavigationProbe() {
   )
 }
 
-const simulatedRequest = async (endpoint, options = {}) => {
+const simulatedRequest = async (endpoint, options = {}, signedInUser) => {
   if (options.signal?.aborted) {
     throw new Error('Simulated request cancelled')
   }
@@ -161,6 +161,13 @@ const simulatedRequest = async (endpoint, options = {}) => {
         count: 0,
       },
     }
+  }
+
+  // Return exactly the authenticated fixture's own public profile.
+  // No request parameter is allowed to choose another identity.
+  if (endpoint === '/account/profile' &&
+      options.method === 'GET' && signedInUser?.active === true) {
+    return { status: 200, data: { user: { ...signedInUser } } }
   }
 
   throw new Error(
@@ -213,7 +220,7 @@ function TestApplication({
     login,
     logout,
     hasRole,
-    request: simulatedRequest,
+    request: (endpoint, options) => simulatedRequest(endpoint, options, session.user),
   }}
 >
       <MemoryRouter
@@ -271,23 +278,29 @@ function renderApplication({
 }
 
 
-const DASHBOARD_HEADINGS = Object.freeze({
-  '/admin/dashboard': [
-    'Water Network Management',
-    'Water Intelligence Command Centre',
-  ],
-  '/officer/dashboard': [
-    'Water Resource Planning',
-    'Resource Planning Studio',
-  ],
-  '/engineer/dashboard': [
-    'Infrastructure Operations',
-    'Infrastructure Operations Board',
-  ],
-  '/citizen/dashboard': [
-    'Citizen Services',
-    'Water Service Hub',
-  ],
+// Expected route, role and navigation contracts are independent of the
+// application's configuration so a misconfigured role menu cannot pass.
+const DASHBOARD_DESTINATIONS = Object.freeze({
+  '/admin/dashboard': {
+    role: 'Administrator',
+    required: ['User Management', 'Pipeline Risk & Inspection', 'Water Allocation'],
+    forbidden: ['Staff Application', 'Track Requests'],
+  },
+  '/officer/dashboard': {
+    role: 'Municipality Officer',
+    required: ['My Jurisdiction', 'Water Allocation', 'Groundwater & ENSO Analysis'],
+    forbidden: ['User Management', 'Pipeline Risk & Inspection', 'Staff Application'],
+  },
+  '/engineer/dashboard': {
+    role: 'Field Engineer',
+    required: ['My Jurisdiction', 'Pipeline Risk & Inspection', 'Water Monitoring'],
+    forbidden: ['User Management', 'Water Allocation', 'Groundwater & ENSO Analysis'],
+  },
+  '/citizen/dashboard': {
+    role: 'Citizen',
+    required: ['Water Information', 'Track Requests', 'Staff Application'],
+    forbidden: ['User Management', 'Pipeline Risk & Inspection', 'Water Allocation'],
+  },
 })
 
 async function expectDestination(
@@ -295,20 +308,33 @@ async function expectDestination(
   heading,
   navigationType = 'REPLACE',
 ) {
-  const dashboardHeadings = DASHBOARD_HEADINGS[path]
+  const dashboard = heading === 'Signed in successfully'
+    ? DASHBOARD_DESTINATIONS[path]
+    : undefined
 
-  const expectedHeading =
-    heading === 'Signed in successfully' &&
-    dashboardHeadings
-      ? name => dashboardHeadings.includes(name)
-      : heading
+  const destinationHeading = await screen.findByRole('heading', {
+    name: dashboard ? 'Overview' : heading,
+    level: 1,
+    exact: true,
+  })
+  expect(destinationHeading).toBeTruthy()
 
-  expect(
-    await screen.findByRole('heading', {
-      name: expectedHeading,
-      level: 1,
-    }),
-  ).toBeTruthy()
+  if (dashboard) {
+    const header = destinationHeading.closest('header')
+    expect(header).not.toBeNull()
+    expect(within(header).getAllByText(dashboard.role, { exact: true }).length)
+      .toBeGreaterThan(0)
+
+    const navigation = screen.getByRole('navigation', { name: 'Workspace navigation' })
+    expect(within(navigation).getByRole('button', { name: 'Overview', exact: true })
+      .getAttribute('aria-current')).toBe('page')
+    for (const label of dashboard.required) {
+      expect(within(navigation).getByRole('button', { name: label, exact: true })).toBeTruthy()
+    }
+    for (const label of dashboard.forbidden) {
+      expect(within(navigation).queryByRole('button', { name: label, exact: true })).toBeNull()
+    }
+  }
 
   await waitFor(() => {
     expect(
@@ -328,18 +354,10 @@ async function expectDestination(
 
 
 function expectSessionHidden() {
-  for (const headings of Object.values(
-    DASHBOARD_HEADINGS,
-  )) {
-    for (const heading of headings) {
-      expect(
-        screen.queryByRole('heading', {
-          name: heading,
-          level: 1,
-        }),
-      ).toBeNull()
-    }
-  }
+  expect(screen.queryByRole('heading', { name: 'Overview', level: 1, exact: true }))
+    .toBeNull()
+  expect(screen.queryByRole('navigation', { name: 'Workspace navigation' }))
+    .toBeNull()
 
   expect(
     screen.queryByRole('button', {
@@ -376,7 +394,7 @@ function expectPublicPagesHidden() {
 }
 
 
-function expectSessionDetails(roleLabel) {
+async function expectSessionDetails(roleLabel) {
   expect(
     screen.getByRole('button', {
       name: 'Sign out',
@@ -389,42 +407,18 @@ function expectSessionDetails(roleLabel) {
     }),
   )
 
-  expect(
-    screen.getByRole('heading', {
-      name: 'My profile',
-      exact: true,
-    }),
-  ).toBeTruthy()
+  // Profile data is loaded asynchronously by the lazy workspace and GET API.
+  const profile = await screen.findByRole('region', {
+    name: 'My profile and account security',
+  })
+  expect(within(profile).getByRole('heading', {
+    name: 'My profile', level: 2, exact: true,
+  })).toBeTruthy()
+  expect(await within(profile).findByText(TEST_EMAIL, { exact: true })).toBeTruthy()
 
-  expect(
-    screen.getByText(TEST_EMAIL, {
-      exact: true,
-    }),
-  ).toBeTruthy()
-
-  expect(
-    screen.getAllByText(roleLabel, {
-      exact: true,
-    }).length,
-  ).toBeGreaterThan(0)
-
-  expect(
-    screen.getByText('Active', {
-      exact: true,
-    }),
-  ).toBeTruthy()
-
-  expect(
-    screen.getByText('Account role', {
-      exact: true,
-    }),
-  ).toBeTruthy()
-
-  expect(
-    screen.getByText('Account status', {
-      exact: true,
-    }),
-  ).toBeTruthy()
+  const roleTerm = within(profile).getByText('Account role', { exact: true })
+  expect(roleTerm.nextElementSibling?.textContent).toBe(roleLabel)
+  expect(within(profile).getByText('Active', { exact: true })).toBeTruthy()
 }
 
 
@@ -645,7 +639,7 @@ describe('AppRoutes authenticated entry points', () => {
           'Signed in successfully',
         )
 
-        expectSessionDetails(label)
+        await expectSessionDetails(label)
 
         expectPublicPagesHidden()
       })
@@ -672,7 +666,7 @@ describe('AppRoutes role authorization matrix', () => {
             'POP',
           )
 
-          expectSessionDetails(account.label)
+          await expectSessionDetails(account.label)
         } else {
           await expectDestination(
             '/unauthorized',
@@ -779,7 +773,7 @@ describe('AppRoutes authentication state transitions', () => {
         TEST_PASSWORD,
       )
 
-      expectSessionDetails(label)
+      await expectSessionDetails(label)
 
       expectPublicPagesHidden()
     })
@@ -906,7 +900,7 @@ describe('AppRoutes error recovery integration', () => {
         'Signed in successfully',
       )
 
-      expectSessionDetails(label)
+      await expectSessionDetails(label)
     })
 
     it(`recovers ${role} from a forbidden dashboard`, async () => {
@@ -937,7 +931,7 @@ describe('AppRoutes error recovery integration', () => {
         'Signed in successfully',
       )
 
-      expectSessionDetails(label)
+      await expectSessionDetails(label)
     })
 
     it(`signs out ${role} from the unauthorized page`, async () => {

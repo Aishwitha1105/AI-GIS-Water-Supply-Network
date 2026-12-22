@@ -9,7 +9,7 @@ const MODULES = Object.freeze({
   },
   network: {
     id: 'network',
-    label: 'GIS Network',
+    label: 'Water Network Map',
     description: 'Explore pipes, tanks and supply zones',
     icon: 'network',
   },
@@ -21,25 +21,31 @@ const MODULES = Object.freeze({
   },
   analytics: {
     id: 'analytics',
-    label: 'AI Intelligence',
-    description: 'Find unusual readings and pipes needing review',
+    label: 'Pipeline Risk & Inspection',
+    description: 'Identify vulnerable pipes and inspection priorities',
     icon: 'analytics',
   },
   demand: {
     id: 'demand',
-    label: 'Demand Forecasting',
-    description: 'Compare estimated and modelled water demand',
+    label: 'Water Demand Forecasting',
+    description: 'Compare required water and demand forecasts',
     icon: 'demand',
   },
   climate: {
     id: 'climate',
-    label: 'Climate Intelligence',
+    label: 'Climate & Groundwater Data',
     description: 'Explore rainfall and groundwater trends',
+    icon: 'climate',
+  },
+  climate_research: {
+    id: 'climate_research',
+    label: 'Groundwater & ENSO Analysis',
+    description: 'Compare district groundwater and ENSO conditions',
     icon: 'climate',
   },
   regional: {
     id: 'regional',
-    label: 'Regional Water Stress',
+    label: 'District Water Stress',
     description: 'Compare water stress across districts',
     icon: 'regional',
   },
@@ -51,13 +57,13 @@ const MODULES = Object.freeze({
   },
   hydraulic: {
     id: 'hydraulic',
-    label: 'Hydraulic Analysis',
-    description: 'Assess water movement between zones',
+    label: 'Water Transfer & Hydraulics',
+    description: 'Review transfer routes and hydraulic feasibility',
     icon: 'hydraulic',
   },
   complaints: {
     id: 'complaints',
-    label: 'Complaints',
+    label: 'Water Complaints',
     description: 'Report and manage water issues',
     icon: 'complaints',
   },
@@ -93,7 +99,7 @@ const MODULES = Object.freeze({
   },
   staff_admin: {
     id: 'staff_admin',
-    label: 'Staff Approvals',
+    label: 'Staff & District Assignments',
     description: 'Approve staff and manage service districts',
     icon: 'users',
   },
@@ -137,11 +143,11 @@ function createWorkspace(config) {
 export const DASHBOARD_CONFIG = Object.freeze({
   [USER_ROLES.ADMIN]: createWorkspace({
     roleLabel: 'Administrator',
-    title: 'Water Intelligence Command Centre',
+    title: 'Water Management',
     subtitle:
       'Track the water network, staff and service requests',
     boardLabel: 'Network intelligence',
-    intelligenceTitle: 'Intelligence centre',
+    intelligenceTitle: 'Quick summary',
     modules: [
       'overview',
       'network',
@@ -149,6 +155,7 @@ export const DASHBOARD_CONFIG = Object.freeze({
       'analytics',
       'demand',
       'climate',
+      'climate_research',
       'regional',
       'allocation',
       'hydraulic',
@@ -164,17 +171,18 @@ export const DASHBOARD_CONFIG = Object.freeze({
 
   [USER_ROLES.MUNICIPALITY_OFFICER]: createWorkspace({
     roleLabel: 'Municipality Officer',
-    title: 'Resource Planning Studio',
+    title: 'Water Resource Planning',
     subtitle:
       'Review supply, plan resources and manage local water issues',
     boardLabel: 'Resource intelligence',
-    intelligenceTitle: 'Planning intelligence',
+    intelligenceTitle: 'Quick summary',
     modules: [
       'overview',
       'network',
       'monitoring',
       'demand',
       'climate',
+      'climate_research',
       'regional',
       'allocation',
       'hydraulic',
@@ -189,11 +197,11 @@ export const DASHBOARD_CONFIG = Object.freeze({
 
   [USER_ROLES.FIELD_ENGINEER]: createWorkspace({
     roleLabel: 'Field Engineer',
-    title: 'Infrastructure Operations Board',
+    title: 'Field Operations',
     subtitle:
       'Review network issues, inspect assets and complete assigned work',
     boardLabel: 'Infrastructure intelligence',
-    intelligenceTitle: 'Inspection intelligence',
+    intelligenceTitle: 'Quick summary',
     modules: [
       'overview',
       'network',
@@ -212,7 +220,7 @@ export const DASHBOARD_CONFIG = Object.freeze({
     subtitle:
       'Find water information, report issues and track their progress',
     boardLabel: 'Citizen water services',
-    intelligenceTitle: 'Service information',
+    intelligenceTitle: 'Quick summary',
     modules: [
       'overview',
       'supply',

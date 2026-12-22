@@ -82,12 +82,12 @@ export default function DemandWorkspace() {
   return (
     <div className="wi-workspace">
       <header className="wi-heading">
-        <h2>Demand forecasting</h2>
+        <h2>Water Demand Forecasting</h2>
         <p>See how much water each supply zone may need and compare model predictions with reference demand.</p>
       </header>
       <div className="wi-notice">
         <strong>Demand model results</strong>
-        <p>Simulated demand · Historical one-day-ahead model evaluation.</p>
+        <p>Simulated demand · One-day-ahead forecasts</p>
       </div>
       {state.status !== 'success' ? <RequestState state={state} /> : (
         <DemandSelection data={state.data} />

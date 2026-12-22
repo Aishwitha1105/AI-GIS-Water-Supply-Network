@@ -1,5 +1,13 @@
-
 import { useState } from 'react'
+import { useAuth } from '../../hooks/useAuth.js'
+import {
+  buildRiskOverlay, transferOptions, findTransferConnection,
+} from '../../features/network/networkVisualEvidence.js'
+import {
+  NetworkModeControls, NetworkEvidenceStatus, RiskControls, SelectedRisk,
+  TransferControls,
+} from '../../components/network/NetworkVisualControls.jsx'
+import { useNetworkVisualEvidence } from '../../hooks/useNetworkVisualEvidence.js'
 
 import {
   useNetworkOverview,
@@ -48,7 +56,26 @@ const METRICS = [
 ]
 
 
-function NetworkExplorer({ map }) {
+function NetworkExplorer({ map, networkId, role, request }) {
+  const canRisk = ['admin', 'field_engineer'].includes(role)
+  const canTransfer = ['admin', 'municipality_officer'].includes(role)
+  const [mode, setMode] = useState(canRisk ? 'risk' : 'assets')
+  const [date, setDate] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [category, setCategory] = useState('all')
+  const [transferKey, setTransferKey] = useState('')
+  const evidence = useNetworkVisualEvidence(request, networkId, mode, date, revision)
+  const snapshot = mode === 'risk' && evidence.status === 'success' ? evidence.data : null
+  const risk = snapshot?.date ? buildRiskOverlay(map.layers.pipes.records, snapshot.rows) : null
+  const transferData = mode === 'transfer' && evidence.status === 'success' ? evidence.data : null
+  const transfers = transferData ? transferOptions(transferData) : []
+  const activeTransfer = transfers.find(option => option.key === transferKey) ?? transfers[0]
+  const connection = findTransferConnection(map.layers.interzone_connections.records, activeTransfer)
+  const connectionStyles = connection ? new Map([[connection.connection_id, {
+    color: activeTransfer.verified ? '#116aab' : '#bd7520',
+    label: activeTransfer.verified ? 'Verified modeled transfer' : 'Unverified transfer candidate',
+    width: 6, order: 10, dash: activeTransfer.verified ? undefined : '7 5',
+  }]]) : null
   const [visibleLayers, setVisibleLayers] =
     useState(INITIAL_LAYERS)
 
@@ -56,10 +83,14 @@ function NetworkExplorer({ map }) {
   const [selection, setSelection] = useState(null)
   const [selectedZone, setSelectedZone] = useState('')
 
-  const filteredLayers = filterNetworkLayers(
-    map.layers,
-    selectedZone,
-  )
+  const zoneLayers = filterNetworkLayers(map.layers, selectedZone)
+  const shownPipes = risk && category !== 'all'
+    ? zoneLayers.pipes.records.filter(pipe => risk.styles.get(pipe.pipe_id)?.category === category)
+    : zoneLayers.pipes.records
+  const filteredLayers = {
+    ...zoneLayers,
+    pipes: { ...zoneLayers.pipes, records: shownPipes, count: shownPipes.length },
+  }
 
   const selectedRecord = selection
     ? filteredLayers[selection.layer].records.find(
@@ -140,10 +171,48 @@ function NetworkExplorer({ map }) {
     setSearch('')
     setSelection(null)
     setVisibleLayers(INITIAL_LAYERS)
+    setCategory('all')
+  }
+
+  function changeMode(nextMode) {
+    resetFilters()
+    setMode(nextMode)
+  }
+
+  function changeCategory(nextCategory) {
+    setCategory(nextCategory)
+    setSelection(null)
+    setSearch('')
+    setVisibleLayers(current => ({ ...current, pipes: true }))
+  }
+
+  function locatePipe(id) {
+    resetFilters()
+    const record = map.layers.pipes.records.find(pipe => pipe.pipe_id === id)
+    if (record) setSelection({ layer: 'pipes', id, record })
+  }
+
+  function changeTransfer(key) {
+    setTransferKey(key)
+    resetFilters()
   }
 
   return (
     <>
+      <NetworkModeControls mode={mode} onMode={changeMode}
+        canRisk={canRisk} canTransfer={canTransfer}
+        onRefresh={() => setRevision(value => value + 1)} />
+      <NetworkEvidenceStatus state={evidence} />
+      {snapshot && <RiskControls snapshot={snapshot} overlay={risk} category={category}
+        onCategory={changeCategory} onDate={value => { setDate(value); resetFilters() }}
+        onSelectPipe={locatePipe} />}
+      {transferData && <TransferControls data={transferData} selected={activeTransfer}
+        onSelect={changeTransfer} connection={connection} />}
+      {connection && (!visibleLayers.interzone_connections ||
+        !filteredLayers.interzone_connections.records.some(row => row.connection_id === connection.connection_id)) &&
+        <p className="network-message">Selected connection is hidden by the current filters.
+          <button type="button" className="network-secondary-button" onClick={resetFilters}>Show connection</button>
+        </p>}
       <NetworkToolbar
         visibleLayers={visibleLayers}
         onToggleLayer={toggleLayer}
@@ -152,6 +221,7 @@ function NetworkExplorer({ map }) {
         zones={map.layers.zones.records}
         selectedZone={selectedZone}
         onZoneChange={changeZone}
+        pipeRiskMode={Boolean(risk)}
       />
 
       <div className="network-filter-summary">
@@ -212,6 +282,8 @@ function NetworkExplorer({ map }) {
           selectedAsset={selectedAsset}
           onSelectAsset={setSelection}
           search={search}
+          pipeStyles={risk?.styles ?? null}
+          connectionStyles={connectionStyles}
         />
 
         <AssetDetails
@@ -225,6 +297,9 @@ function NetworkExplorer({ map }) {
           onClear={() => setSelection(null)}
         />
       </div>
+
+      {risk && selectedAsset?.layer === 'pipes' &&
+        <SelectedRisk row={risk.byId.get(selectedAsset.id)} pipeId={selectedAsset.id} date={snapshot.date} networkId={networkId}/>}
 
       <section className="network-zone-panel">
         <h3>Supply areas</h3>
@@ -256,11 +331,7 @@ function NetworkExplorer({ map }) {
         </div>
 
         <p className="network-note">
-          Select a supply area to inspect its assets.
-          Connected infrastructure may serve
-          multiple areas. Geographic boundary
-          polygons are not available for this
-          research network.
+          Select a supply area to inspect its assets and connected infrastructure.
         </p>
       </section>
     </>
@@ -269,6 +340,7 @@ function NetworkExplorer({ map }) {
 
 
 export default function NetworkWorkspace() {
+  const { user, request } = useAuth()
   const [selectedId, setSelectedId] =
     useState(null)
 
@@ -293,21 +365,12 @@ export default function NetworkWorkspace() {
   return (
     <div className="network-workspace">
       <section className="ag-board-intro">
-        <span className="ag-eyebrow">
-          GIS infrastructure
-        </span>
-
         <h2>Water Distribution Network</h2>
-
-        <p>
-          Inspect infrastructure assets and
-          connections using stored spatial data.
-        </p>
+        <p>Explore infrastructure, inspect pipeline priorities and review inter-area connections.</p>
       </section>
 
       <div className="network-research-banner">
-        Synthetic research network ·
-        Not connected to live infrastructure
+        Modeled network · local coordinates
       </div>
 
       {(status === 'loading' ||
@@ -352,7 +415,7 @@ export default function NetworkWorkspace() {
         <>
           <div className="network-selector">
             <label htmlFor="network-selection">
-              Research network
+              Network
             </label>
 
             <select
@@ -426,6 +489,9 @@ export default function NetworkWorkspace() {
             <NetworkExplorer
               key={networkId}
               map={mapState.map}
+              networkId={networkId}
+              role={user?.role_code}
+              request={request}
             />
           )}
         </>

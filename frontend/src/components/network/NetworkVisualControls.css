@@ -1,0 +1,27 @@
+.nv-mode-row,.nv-control-row{display:flex;flex-wrap:wrap;align-items:end;gap:12px;justify-content:space-between}
+.nv-mode-row{margin:12px 0}
+.nv-mode-options{display:flex;flex-wrap:wrap;gap:5px;padding:5px;background:rgba(225,239,242,.8);border-radius:12px}
+.nv-mode-options button,.nv-legend button{font:inherit;color:#214858;border:1px solid transparent;border-radius:8px;background:transparent;padding:9px 13px;cursor:pointer}
+.nv-mode-options button[aria-pressed=true]{background:#167d85;color:white;box-shadow:0 2px 7px #1b6a7420}
+.nv-evidence{margin:12px 0;padding:15px;border:1px solid #dce6e9;border-radius:12px;background:rgba(255,255,255,.78);color:#18394a}
+.nv-evidence h4{margin:0 0 10px;font-size:1rem}
+.nv-evidence p{margin:8px 0 0;overflow-wrap:anywhere}
+.nv-control-row{justify-content:flex-start}
+.nv-control-row label{display:grid;gap:5px;flex:1 1 180px;min-width:0;font-weight:600;font-size:.84rem}
+.nv-control-row select{width:100%;min-width:0;font:inherit;padding:9px 10px;border:1px solid #cedee2;border-radius:8px;color:#173747;background:#fff}
+.nv-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:14px}
+.nv-legend button{display:grid;grid-template-columns:12px 1fr;gap:5px 8px;align-items:center;text-align:left;border-color:#d6e4e7;background:#fff;padding:10px;font-size:.76rem}
+.nv-legend button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #176e78;border-color:#176e78;background:#e7f4f4}
+.nv-legend button i,.nv-transfer-swatch{width:11px;height:11px;display:inline-block;border-radius:3px}
+.nv-legend button strong{grid-column:2;font-size:1.2rem}
+.nv-footnote{font-size:.79rem;color:#506d79;line-height:1.4}
+.nv-data{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0}
+.nv-data div,.nv-transfer-summary>div{display:grid;gap:4px;background:#edf5f6;border-radius:8px;padding:10px;min-width:0}
+.nv-data dt,.nv-transfer-summary span:not(.nv-arrow){font-size:.77rem;color:#55717e}
+.nv-data dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.nv-transfer-summary{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px}
+.nv-transfer-summary>div{flex:1 1 120px}
+.nv-arrow{font-size:1.35rem;color:#176e78}
+.nv-transfer-swatch{margin-right:4px;background:#116aab}
+.nv-selected-asset-focus{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){.nv-legend{grid-template-columns:repeat(2,minmax(0,1fr))}.nv-mode-options button{font-size:.83rem;padding:8px}}

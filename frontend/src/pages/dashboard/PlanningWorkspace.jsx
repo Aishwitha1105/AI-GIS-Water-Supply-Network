@@ -162,8 +162,8 @@ function ZoneReplay({ rows }) {
   const detail = zones.find(row => row.zone_id === zone)
   return (
     <section className="wi-panel">
-      <h3>Zone delivery and shortage replay</h3>
-      <p>Explore stored zone delivery scenarios. The daily supply budget is a separate dataset.</p>
+      <h3>Zone water balance</h3>
+      <p>Compare water required and delivered in each zone.</p>
       <div className="wi-controls">
         <ForecastChoice label="Scenario family" value={family} options={options(families)} onChange={setFamily} />
         <ForecastChoice label="Scenario" value={scenario} options={options(scenarios)} onChange={setScenario} />
@@ -193,7 +193,7 @@ function ZoneReplay({ rows }) {
         <Metric label="Final storage (m³)" value={fmt(detail.final_storage_m3)} />
         <Metric label="Final storage (%)" value={fmt(detail.final_storage_pct)} />
       </div>
-      <p><strong>Stored review recommendation:</strong> {detail.recommended_action ?? 'Unavailable'}</p>
+      <p><strong>Recommended action:</strong> {detail.recommended_action ?? 'Unavailable'}</p>
       <p>Transferable surplus verified: {flag(detail.transferable_surplus_verified)} · Daily transfer verified: {flag(detail.daily_transfer_verified)}.</p>
       <h4>Sensor evidence</h4>
       {detail.monitoring_available === true ? (
@@ -221,7 +221,7 @@ function TransferCandidates({ rows }) {
   return (
     <section className="wi-panel">
       <h3>Transfer candidate screening</h3>
-      <p>Compare potential transfer paths from the model. Missing volume means it is not verified.</p>
+      <p>Compare candidate routes and verified transfer volumes.</p>
       <div className="wi-controls"><ForecastChoice label="Screening scenario" value={scenario} options={options(scenarios)} onChange={setSelected} /></div>
       <Table rows={candidates} rowKey={row => JSON.stringify([row.connection_id, row.donor, row.receiver])} columns={[
         ['Connection', row => row.connection_id],
@@ -291,8 +291,8 @@ function StrategyCases({ rows }) {
               ]} />
           ) : <p>Constraint evidence unavailable.</p>}
         </>
-      ) : <p>No verified donor transfer for this case. Unverified results are not presented as confirmed hydraulic improvements.</p>}
-      <p>Model verification must be followed by field assessment before a transfer.</p>
+      ) : <p>No verified transfer for this case.</p>}
+      <p>Field verification required before transfer.</p>
     </section>
   )
 }
@@ -326,7 +326,7 @@ function PlanningSelection({ data, kind }) {
   return (
     <>
       <section className="wi-panel">
-        <h3>Research network</h3>
+        <h3>Model network</h3>
         <div className="wi-controls">
           <ForecastChoice label="Choose network" value={id} options={options(ids)} onChange={setSelected} />
         </div>
@@ -342,12 +342,12 @@ function Planning({ kind }) {
   return (
     <div className="wi-workspace">
       <header className="wi-heading">
-        <h2>{allocation ? 'Water allocation' : 'Hydraulic analysis'}</h2>
+        <h2>{allocation ? 'Water Allocation' : 'Water Transfer & Hydraulics'}</h2>
         <p>{allocation ? 'Compare available supply and water needs to identify possible shortages and surplus.' : 'Explore possible transfers between supply zones and compare their modelled outcomes.'}</p>
       </header>
       <div className="wi-notice">
         <strong>{allocation ? 'Water supply scenarios' : 'Hydraulic model results'}</strong>
-        <p>{allocation ? 'Modelled supply and demand estimates · Review before planning.' : 'Stored simulation results · Engineering approval is required before real-world changes.'}</p>
+        <p>{allocation ? 'Simulated supply and demand' : 'Simulated transfers · Engineering approval required.'}</p>
       </div>
       {state.status !== 'success' ? <RequestState state={state} /> : <PlanningSelection data={state.data} kind={kind} />}
     </div>

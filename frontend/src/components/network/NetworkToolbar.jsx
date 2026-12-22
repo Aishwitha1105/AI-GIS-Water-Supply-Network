@@ -1,4 +1,3 @@
-
 import {
   DISPLAY_LAYERS,
 } from '../../features/network/networkConfig.js'
@@ -11,6 +10,7 @@ export default function NetworkToolbar({
   zones,
   selectedZone,
   onZoneChange,
+  pipeRiskMode = false,
 }) {
   return (
     <div className="network-toolbar">
@@ -80,12 +80,14 @@ export default function NetworkToolbar({
             <span
               className="network-layer-color"
               style={{
-                backgroundColor: layer.color,
+                background: layer.id === 'pipes' && pipeRiskMode
+                  ? 'linear-gradient(90deg,#26836a 25%,#c98b20 25% 50%,#7958b5 50% 75%,#d13d47 75%)'
+                  : layer.color,
               }}
               aria-hidden="true"
             />
 
-            {layer.label}
+            {layer.id === 'pipes' && pipeRiskMode ? 'Pipelines (priority colors)' : layer.label}
           </label>
         ))}
       </fieldset>

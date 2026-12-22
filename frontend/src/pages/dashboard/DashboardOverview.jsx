@@ -11,8 +11,8 @@ const TITLES = {
   citizen: 'My water services',
 }
 const LINKS = {
-  admin: ['staff_admin', 'complaints', 'maintenance', 'alerts', 'users', 'network', 'analytics', 'regional'],
-  municipality_officer: ['complaints', 'maintenance', 'alerts', 'staff_jurisdiction', 'regional', 'demand', 'allocation'],
+  admin: ['network', 'analytics', 'regional', 'climate_research', 'allocation', 'hydraulic', 'complaints', 'maintenance'],
+  municipality_officer: ['regional', 'climate_research', 'demand', 'allocation', 'hydraulic', 'complaints', 'maintenance', 'alerts'],
   field_engineer: ['maintenance', 'complaints', 'staff_jurisdiction', 'network', 'monitoring', 'analytics'],
   citizen: ['complaints', 'tracking', 'supply', 'alerts', 'staff_application', 'profile'],
 }
@@ -94,16 +94,16 @@ function ModelOverview({data,navigate}) {
   const keys=['networks','zones','nodes','pipes','tanks','pumps']
   const fields=['routine_monitoring','engineering_review_required','structural_dependency','service_critical']
   return <section className="ov-card ov-model">
-    <div className="ov-section-head"><h3>Model network</h3>
-      <button className="ov-inline" type="button" onClick={()=>navigate('network')}>Explore GIS <ArrowUpRight size={14} aria-hidden="true" /></button></div>
-    <p className="ov-muted">Synthetic hydraulic network assets. These totals are separate from district service records.</p>
+    <div className="ov-section-head"><h3>Water network</h3>
+      <button className="ov-inline" type="button" onClick={()=>navigate('network')}>Open network map <ArrowUpRight size={14} aria-hidden="true" /></button></div>
+    <p className="ov-muted">Simulated network assets</p>
     <dl className="ov-assets">{keys.map(key=><div key={key}><dt>{label(key)}</dt><dd>{number(data.network[key])}</dd></div>)}</dl>
     {data.pipeline_assessments!==null&&<>
-      <div className="ov-section-head"><h4>Latest stored pipeline assessments</h4>
-        <button className="ov-inline" type="button" onClick={()=>navigate('analytics')}>AI Intelligence <ArrowUpRight size={14} aria-hidden="true" /></button></div>
+      <div className="ov-section-head"><h4>Pipeline assessment</h4>
+        <button className="ov-inline" type="button" onClick={()=>navigate('analytics')}>Pipeline inspection <ArrowUpRight size={14} aria-hidden="true" /></button></div>
       {data.pipeline_assessments.length===0?<p className="ov-empty">No assessments are available.</p>:
         data.pipeline_assessments.map(row=><article className="ov-assessment" key={row.network_id}>
-          <h4>{row.network_id}</h4><p className="ov-muted">{row.assessment_date} · {number(row.assessed_pipes)} assessed pipes</p>
+          <h4>{row.network_id === 'custom_network_v1' ? 'Water supply network' : row.network_id}</h4><p className="ov-muted">{row.assessment_date} · {number(row.assessed_pipes)} assessed pipes</p>
           <dl className="ov-assets">{fields.map(key=><div key={key}><dt>{label(key)}</dt><dd>{number(row[key])}</dd></div>)}</dl>
         </article>)}
     </>}
@@ -137,10 +137,12 @@ function Summary({ data, navigate }) {
       Your service district has not been confirmed. Contact your administrator before managing district complaints or notices.
       <button className="ov-inline" type="button" onClick={()=>navigate('staff_jurisdiction')}>View my jurisdiction <ArrowUpRight size={14} aria-hidden="true" /></button>
     </section> : <p className="ov-scope"><MapPin size={16} aria-hidden="true" />{
-      admin?'All project service records':citizen?'Your own service requests':officer?
+      admin?'Service records':citizen?'Your own service requests':officer?
       'Service district: '+data.scope.district_name:
       (data.scope.district_name?'Service district: '+data.scope.district_name:'Service district not confirmed')+' · Your assignment records'
     }</p>}
+    <ModelOverview data={data} navigate={navigate}/>
+    {data.network && metrics.length>0 && <h3 className="ov-service-heading">Service overview</h3>}
     {metrics.length>0 && <div className="ov-metrics">{metrics.map(([title,value,description,moduleId,icon])=>
       <Metric key={title} {...{title,value,description,moduleId,icon,navigate}} />)}</div>}
     {citizen && <section className="ov-card">
@@ -156,7 +158,6 @@ function Summary({ data, navigate }) {
       {c&&<Recent items={data.recent_complaints} complaints moduleId={citizen?'tracking':'complaints'} navigate={navigate} />}
       {w&&<Recent items={data.recent_work_orders} complaints={false} moduleId="maintenance" navigate={navigate} />}
     </div>}
-    <ModelOverview data={data} navigate={navigate}/>
   </>
 }
 function OverviewContent({user,request,modules,onSelectModule}){
@@ -175,7 +176,7 @@ function OverviewContent({user,request,modules,onSelectModule}){
     {state.status==='error'&&<div className="ov-error" role="alert"><p>{state.message}</p><button className="ov-refresh" type="button" onClick={refresh}>Retry</button></div>}
     {state.status==='success'&&<Summary data={state.data} navigate={navigate}/>}
     <section className="ov-card">
-      <h3>Go to a module</h3>
+      <h3>Quick access</h3>
       <div className="ov-links">{links.map(module=>{
         const Icon=ICONS[module.id]||ArrowUpRight
         return <button type="button" key={module.id} onClick={()=>navigate(module.id)}>

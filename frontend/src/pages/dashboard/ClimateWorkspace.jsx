@@ -188,12 +188,12 @@ export default function ClimateWorkspace() {
   return (
     <div className="wi-workspace">
       <header className="wi-heading">
-        <h2>Climate intelligence</h2>
+        <h2>Climate &amp; Groundwater Data</h2>
         <p>Compare rainfall, temperature and groundwater trends across Telangana districts.</p>
       </header>
       <div className="wi-notice">
         <strong>Climate and groundwater data</strong>
-        <p>Historical observations and evaluated groundwater predictions. Live forecasts and ENSO data are not included.</p>
+        <p>Historical climate observations and monthly groundwater forecasts.</p>
       </div>
       {state.status !== 'success' ? <RequestState state={state} /> : (
         <ClimateSelection data={state.data} />

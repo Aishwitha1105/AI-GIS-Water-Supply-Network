@@ -1,9 +1,9 @@
-
 import {
   useId,
   useRef,
   useState,
 } from 'react'
+import './NetworkVisualControls.css'
 
 import {
   getAssetIdentifier,
@@ -100,6 +100,7 @@ export default function NetworkMap({
   onSelectAsset,
   search,
   pipeStyles = null,
+  connectionStyles = null,
 }) {
   const [view, setView] =
     useState(INITIAL_VIEW)
@@ -111,6 +112,7 @@ export default function NetworkMap({
   const project = getProjection(map.layers)
 
   const query = search.trim().toLowerCase()
+  const drawOrder = connectionStyles ? DRAW_ORDER.filter(layer=>layer!=='interzone_connections').concat('interzone_connections') : pipeStyles ? ['interzone_connections', ...DRAW_ORDER.filter(layer=>layer!=='interzone_connections')] : DRAW_ORDER
 
   function zoomBy(factor) {
     setView(current => {
@@ -231,8 +233,9 @@ export default function NetworkMap({
       selectedAsset?.id === id
 
     const matches =
-      !query ||
-      id.toLowerCase().includes(query)
+      selected || !query ||
+      id.toLowerCase().includes(query) ||
+      (layer === 'interzone_connections' && connectionStyles?.has(id))
     const appearance =
       layer === 'pipes' && pipeStyles
         ? pipeStyles.get(id) ?? {
@@ -240,7 +243,7 @@ export default function NetworkMap({
             label: 'No assessment record',
             width: 2,
           }
-        : null
+        : layer === 'interzone_connections' ? connectionStyles?.get(id) ?? null : null
 
     const color =
       appearance?.color ??
@@ -284,7 +287,7 @@ export default function NetworkMap({
 
       return (
         <g key={`${layer}:${id}`} {...common}>
-          <title>{id}</title>
+          <title>{appearance ? `${id} — ${appearance.label}` : id}</title>
 
           <polyline
             points={points}
@@ -294,13 +297,17 @@ export default function NetworkMap({
             vectorEffect="non-scaling-stroke"
           />
 
+          {(selected || (layer === 'interzone_connections' && appearance)) &&
+            <polyline points={points} fill="none" stroke="#fff"
+              strokeWidth={(appearance?.width ?? 3) + 4} strokeLinejoin="round"
+              strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="none"/>}
           <polyline
             points={points}
             fill="none"
             stroke={color}
                        strokeWidth={
               selected
-                ? (appearance ? 5 : 4)
+                ? (appearance ? Math.max(appearance.width + 1, 5) : 4)
                 : appearance
                   ? appearance.width
                   : layer === 'pipes'
@@ -308,9 +315,7 @@ export default function NetworkMap({
                     : 2.8
             }
             strokeDasharray={
-              layer === 'pumps'
-                ? '5 3'
-                : undefined
+              appearance?.dash ?? (layer === 'pumps' ? '5 3' : undefined)
             }
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -327,8 +332,8 @@ export default function NetworkMap({
 
     const radius =
       layer === 'nodes'
-        ? 2.8
-        : 6
+        ? 2.6
+        : 7
 
     return (
       <g key={`${layer}:${id}`} {...common}>
@@ -355,6 +360,9 @@ export default function NetworkMap({
             strokeWidth={selected ? 2.5 : 1.3}
             vectorEffect="non-scaling-stroke"
           />
+        ) : layer === 'sources' ? (
+          <polygon points={[[x,y-radius/view.zoom],[x+radius/view.zoom,y],[x,y+radius/view.zoom],[x-radius/view.zoom,y]].map(point=>point.join(',')).join(' ')}
+            fill={color} stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
         ) : (
           <rect
             x={x - radius / view.zoom}
@@ -370,6 +378,29 @@ export default function NetworkMap({
         )}
       </g>
     )
+  }
+
+  function focusAsset() {
+    if (!selectedAsset || !project) return
+    const geometry = selectedAsset.record.geometry
+    const points = geometry.type === 'Point' ? [geometry.coordinates] : geometry.coordinates
+    const projected = points.map(project)
+    if (!projected.length) return
+    const xs = projected.map(point => point[0])
+    const ys = projected.map(point => point[1])
+    const minX = Math.min(...xs), maxX = Math.max(...xs)
+    const minY = Math.min(...ys), maxY = Math.max(...ys)
+    const zoom = Math.max(1, Math.min(4, (WIDTH-100)/Math.max(1,maxX-minX), (HEIGHT-100)/Math.max(1,maxY-minY)))
+    setView({zoom,x:WIDTH/2-(minX+maxX)*zoom/2,y:HEIGHT/2-(minY+maxY)*zoom/2})
+  }
+
+  function orderedRecords(layer) {
+    const records = filteredLayers[layer].records
+    const styles = layer === 'pipes' ? pipeStyles : layer === 'interzone_connections' ? connectionStyles : null
+    if (!styles) return records
+    return [...records].sort((a,b)=>
+      (styles.get(getAssetIdentifier(layer,a))?.order ?? 0)-
+      (styles.get(getAssetIdentifier(layer,b))?.order ?? 0))
   }
 
   if (!project) {
@@ -389,7 +420,7 @@ export default function NetworkMap({
       <div className="network-map-heading">
         <div>
           <h3>
-  {pipeStyles
+  {connectionStyles ? 'Inter-area transfer connection' : pipeStyles
     ? 'Pipeline assessment map'
     : 'Network topology'}
 </h3>
@@ -442,9 +473,9 @@ export default function NetworkMap({
               `translate(${view.x} ${view.y}) scale(${view.zoom})`
             }
           >
-            {DRAW_ORDER.map(layer =>
+            {drawOrder.map(layer =>
   visibleLayers[layer]
-    ? filteredLayers[layer].records.map(
+    ? orderedRecords(layer).map(
         record =>
           renderAsset(layer, record),
       )
@@ -482,10 +513,10 @@ export default function NetworkMap({
       </div>
 
       <div className="network-map-footer">
-        <span>
-          Drag the background to pan.
-          Select an asset to inspect its details.
-        </span>
+        <div className="nv-selected-asset-focus">
+          <span>{selectedAsset ? 'Selected: ' + selectedAsset.id : 'Select an asset to inspect its details.'}</span>
+          {selectedAsset && <button type="button" className="network-secondary-button" onClick={focusAsset}>Focus selected asset</button>}
+        </div>
 
         <div
           className="network-pan-controls"

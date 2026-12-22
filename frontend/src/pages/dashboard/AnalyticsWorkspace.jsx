@@ -98,7 +98,7 @@ function PipelineDetails({ networkId, date, pipeId, onClose }) {
                 <Metric label="Minimum consumer pressure (m)" value={formatNumber(pipe.hydraulic_minimum_consumer_pressure_m)} />
                 <Metric label="Affected model population" value={formatNumber(pipe.hydraulic_affected_population, 0)} />
               </div>
-            ) : <p>Unverified hydraulic consequences; numerical consequence estimates are not presented as verified results.</p>}
+            ) : <p>Hydraulic consequences not verified.</p>}
             <p>Source and storage accounting fully verified: {yesNo(pipe.source_storage_accounting_fully_verified)}.</p>
             <h4>Experimental susceptibility evidence</h4>
             {pipe.snapshot_eligible === true ? (
@@ -108,13 +108,13 @@ function PipelineDetails({ networkId, date, pipeId, onClose }) {
                   <Metric label="Experimental 7-day score" value={formatNumber(pipe.experimental_ai_score_7d, 4)} />
                   <Metric label="30-day asset rank" value={formatNumber(pipe.asset_rank_30d, 4)} />
                 </div>
-                <p>Higher scores indicate a need for review, not a measured failure probability.</p>
+                <p>Higher scores indicate greater inspection priority.</p>
               </>
             ) : <p>Susceptibility evidence is ineligible or unavailable for this snapshot.</p>}
             <h4>Recommended review</h4>
             <p>{readable(pipe.recommended_action)}</p>
             <p>{pipe.recommendation_reason ?? 'No recommendation reason available.'}</p>
-            <p><strong>Human approval is required. This is not an active maintenance order.</strong></p>
+            <p><strong>Approval required before creating a maintenance order.</strong></p>
           </>
         )
       })()}
@@ -269,7 +269,7 @@ function AssessmentWorkspace({ networkId, date }) {
             ))}</tbody>
           </table>
         </div>
-        <p>Categories help prioritize inspections; they do not confirm pipe condition.</p>
+        <p>Inspection priorities are based on model assessment.</p>
       </section>
       {pipeId && <PipelineDetails key={pipeId} networkId={networkId} date={date} pipeId={pipeId} onClose={() => setPipeId('')} />}
       <RiskInventory networkId={networkId} date={date} zones={zoneIds} pipeId={pipeId} onSelect={setPipeId} />
@@ -317,12 +317,12 @@ export default function AnalyticsWorkspace() {
   return (
     <div className="wi-workspace">
       <header className="wi-heading">
-        <h2>AI intelligence</h2>
+        <h2>Pipeline Risk &amp; Inspection</h2>
         <p>Identify which pipes may need inspection and understand the impact of a potential failure.</p>
       </header>
       <div className="wi-notice">
         <strong>Pipeline assessment results</strong>
-        <p>Model-based maintenance priorities · Engineering review required.</p>
+        <p>Model-based inspection priorities</p>
       </div>
       {state.status !== 'success' ? <RequestState state={state} /> : networkId ? (
         <>
@@ -338,7 +338,7 @@ export default function AnalyticsWorkspace() {
           </section>
           <NetworkAssessments key={networkId} networkId={networkId} />
         </>
-      ) : <p>No synthetic model networks are available for assessment.</p>}
+      ) : <p>No model network available.</p>}
     </div>
   )
 }

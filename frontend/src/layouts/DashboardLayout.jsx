@@ -20,6 +20,7 @@ import {
 import './DashboardLayout.css'
 import '../components/dashboard/Dashboard.css'
 import './ResponsiveDashboard.css'
+import './GlassDashboard.css'
 
 // Keep the overview, navigation and notifications available immediately.
 // Workspace code and its dependencies are loaded when the user opens that module.
@@ -30,6 +31,7 @@ const MonitoringWorkspace = lazy(() => import('../pages/dashboard/MonitoringWork
 const AnalyticsWorkspace = lazy(() => import('../pages/dashboard/AnalyticsWorkspace.jsx'))
 const DemandWorkspace = lazy(() => import('../pages/dashboard/DemandWorkspace.jsx'))
 const ClimateWorkspace = lazy(() => import('../pages/dashboard/ClimateWorkspace.jsx'))
+const ClimateResearchWorkspace = lazy(() => import('../pages/dashboard/ClimateResearchWorkspace.jsx'))
 const AdminUsersWorkspace = lazy(() => import('../pages/dashboard/AdminUsersWorkspace.jsx'))
 const StaffJurisdictionWorkspace = lazy(() => import('../pages/dashboard/StaffJurisdictionWorkspace.jsx'))
 const ReportsWorkspace = lazy(() => import('../pages/dashboard/ReportsWorkspace.jsx'))
@@ -119,13 +121,30 @@ function PendingModule({ module }) {
 const COMPACT_QUERY = '(max-width: 900px)'
 
 function subscribeCompact(listener) {
-  const media = window.matchMedia(COMPACT_QUERY)
-  media.addEventListener('change', listener)
-  return () => media.removeEventListener('change', listener)
+  if (typeof window === 'undefined') return () => {}
+  if (typeof window.matchMedia === 'function') {
+    const media = window.matchMedia(COMPACT_QUERY)
+    if (typeof media.addEventListener === 'function' &&
+        typeof media.removeEventListener === 'function') {
+      media.addEventListener('change', listener)
+      return () => media.removeEventListener('change', listener)
+    }
+    if (typeof media.addListener === 'function' &&
+        typeof media.removeListener === 'function') {
+      media.addListener(listener)
+      return () => media.removeListener(listener)
+    }
+  }
+  // DOM test environments and older browsers may lack matchMedia.
+  window.addEventListener('resize', listener)
+  return () => window.removeEventListener('resize', listener)
 }
 
 function getCompactSnapshot() {
-  return window.matchMedia(COMPACT_QUERY).matches
+  if (typeof window === 'undefined') return false
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia(COMPACT_QUERY).matches
+    : window.innerWidth <= 900
 }
 
 function getServerCompactSnapshot() {
@@ -245,54 +264,16 @@ export default function DashboardLayout() {
           navigationToggleRef={navigationToggleRef}
           onToggleSidebar={toggleSidebar}
           onOpenProfile={() => selectModule('profile')}
-        />
-
-        {compact && sidebarOpen && (
-          <Sidebar
-            compact
-            config={config}
-            activeModule={selectedModule.id}
-            onSelectModule={selectModule}
-            onLogout={logout}
-            onClose={closeMobileNavigation}
-          />
-        )}
-
-        <NotificationBell modules={config.modules} onSelectModule={selectModule} />
-
-        <div className="ag-workspace-heading">
-          <div>
-            <span className="ag-eyebrow">
-              Water management
-            </span>
-
-            <h1>{config.title}</h1>
-
-            <p>{config.subtitle}</p>
-          </div>
-
-          <div className="ag-environment">
-            <span className="ag-environment-dot" />
-            Research workspace
-          </div>
-        </div>
-
-        <div
-          className={[
-            'ag-workspace',
-            intelligenceOpen
-              ? ''
-              : 'ag-intelligence-closed',
-          ].filter(Boolean).join(' ')}
-        >
+          notifications={<NotificationBell modules={config.modules} onSelectModule={selectModule} />}
+          summaryAction={
           <button
             type="button"
-            className="ag-intelligence-rail"
+            className="ag-summary-toggle"
             ref={intelligenceToggleRef}
             aria-label={
               intelligenceOpen
-                ? 'Hide intelligence centre'
-                : 'Show intelligence centre'
+                ? 'Hide quick summary'
+                : 'Show quick summary'
             }
             aria-expanded={intelligenceOpen}
             aria-controls={intelligenceOpen ? 'ag-intelligence' : undefined}
@@ -310,15 +291,37 @@ export default function DashboardLayout() {
               />
             )}
 
-            <span>{intelligenceOpen ? 'Hide intelligence feed' : 'Show intelligence feed'}</span>
+            <span>Summary</span>
           </button>
+          }
+        />
+
+        {compact && sidebarOpen && (
+          <Sidebar
+            compact
+            config={config}
+            activeModule={selectedModule.id}
+            onSelectModule={selectModule}
+            onLogout={logout}
+            onClose={closeMobileNavigation}
+          />
+        )}
+
+        <div
+          className={[
+            'ag-workspace',
+            intelligenceOpen
+              ? ''
+              : 'ag-intelligence-closed',
+          ].filter(Boolean).join(' ')}
+        >
 
           {intelligenceOpen && (
             <IntelligenceFeed
               key={JSON.stringify([user.user_id, user.role_code, selectedModule.id])}
               user={user}
               modules={config.modules}
-              title={config.intelligenceTitle}
+              title="Quick summary"
               onSelectModule={selectFromFeed}
             />
           )}
@@ -327,14 +330,6 @@ export default function DashboardLayout() {
             className="ag-board ag-glass"
             aria-label={selectedModule.label}
           >
-            <div className="ag-board-banner">
-              <span>
-                {selectedModule.id === 'overview'
-                  ? config.boardLabel
-                  : selectedModule.label}
-              </span>
-              <span>Decision support</span>
-            </div>
 
             <div className="ag-board-content">
               <WorkspaceBoundary
@@ -382,7 +377,10 @@ export default function DashboardLayout() {
                       'municipality_officer',
                     ].includes(user.role_code) ? (
                     <DemandWorkspace />
-                  ) : selectedModule.id === 'climate' &&
+                  ) : selectedModule.id === 'climate_research' &&
+  ['admin', 'municipality_officer'].includes(user.role_code) ? (
+  <ClimateResearchWorkspace />
+) : selectedModule.id === 'climate' &&
                     [
                       'admin',
                       'municipality_officer',
@@ -447,15 +445,6 @@ export default function DashboardLayout() {
           </section>
         </div>
 
-        <footer className="ag-footer">
-          <span>
-            Map. Monitor. Predict.
-          </span>
-
-          <span>
-            AI-Enabled GIS Water Supply System
-          </span>
-        </footer>
       </main>
     </div>
   )

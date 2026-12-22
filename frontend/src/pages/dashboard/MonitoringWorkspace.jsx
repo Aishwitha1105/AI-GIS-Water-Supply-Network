@@ -54,7 +54,7 @@ function SensorSeries({ runId, scenarioId, sensorId }) {
         {' · '}Unit: {data.sensor.unit}
       </p>
       {data.pressure_threshold_m != null && (
-        <p>Research pressure threshold: {formatNumber(data.pressure_threshold_m)} m</p>
+        <p>Pressure reference threshold: {formatNumber(data.pressure_threshold_m)} m</p>
       )}
       {data.rows.length === 0 ? <p>No observations available.</p> : (
         <>
@@ -332,12 +332,12 @@ export default function MonitoringWorkspace() {
   return (
     <div className="wi-workspace">
       <header className="wi-heading">
-        <h2>Water monitoring</h2>
+        <h2>Water Monitoring</h2>
         <p>Check pressure, flow and tank levels, and identify readings that may need investigation.</p>
       </header>
       <div className="wi-notice">
         <strong>Monitoring scenarios</strong>
-        <p>Simulated sensor readings · Review alerts before taking action.</p>
+        <p>Simulated sensor readings</p>
       </div>
       {state.status !== 'success' ? <RequestState state={state} /> : run ? (
         <>

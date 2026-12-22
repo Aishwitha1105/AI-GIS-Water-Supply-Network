@@ -196,7 +196,7 @@ function Alerts({ request, district, manager }) {
     {state.status === 'success' && <>
       {state.data.items.length === 0 && <p className="cw-card cw-muted">{manager
         ? 'No announcements have been recorded for this district.'
-        : 'No active project announcements are recorded for this district. This does not confirm normal water supply.'}</p>}
+        : 'No active project notices for this district.'}</p>}
       {!manager && state.data.items.some(item => item.status !== 'active')
         ? <p className="cw-error" role="alert">Unexpected notice history returned. Please refresh.</p>
         : state.data.items.map(item => <NoticeCard key={item.notice_id} item={item} manager={manager} busy={busy}
@@ -228,7 +228,7 @@ function WaterPanel({ mode, request, user }) {
     </header>
     <p className="cw-note">{mode === 'information'
       ? 'Historical regional records support planning. They do not establish current tap-water supply or safety.'
-      : 'Research project announcements only; not official municipal notices or live outage reports.'}</p>
+      : 'Project notices · Not official municipal alerts.'}</p>
     <Loading state={list} retry={refresh} />
     {list.status === 'success' && <>
       {districts.length === 0 ? <p className="cw-note">No eligible service district is available. Municipality officers need administrator-confirmed jurisdiction.</p> :

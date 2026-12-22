@@ -314,11 +314,11 @@ export function ForecastEvaluation({ period }) {
 
   return (
     <section className="wi-panel">
-      <h3>Stored model evaluation</h3>
+      <h3>Model performance</h3>
       <p>Evaluation split: {period.split}. Results refer to the stored evaluation run, not the chart's selected date range.</p>
       {state.status !== 'success' ? <RequestState state={state} /> : (
         <>
-          {state.data.model.limitations && <p>{state.data.model.limitations}</p>}
+          {state.data.model.limitations && <details><summary>Model information</summary><p>{state.data.model.limitations}</p></details>}
           {rows.length ? (
             <div className="wi-table-wrap">
               <table className="wi-table">

@@ -37,7 +37,7 @@ export function buildIntelligenceItems(data, modules) {
       add('work', 'District open work orders', work.pending + work.assigned + work.in_progress,
         'Pending, assigned or in progress.', 'maintenance')
       add('notices', 'Active district announcements', notices,
-        'Published project notices, not live outage reports.', 'alerts')
+        'Published project notices.', 'alerts')
     }
   } else if (role === 'field_engineer') {
     add('assigned', 'Current work awaiting start', assignments.pending + assignments.assigned,
@@ -66,7 +66,7 @@ export function buildIntelligenceItems(data, modules) {
       const period = dates.length === 1 ? dates[0] : dates[0] + ' to ' + dates.at(-1)
       add('model-review', 'Model pipes needing engineering review',
         assessments.reduce((total, row) => total + row.engineering_review_required, 0),
-        'Stored assessment: ' + period + '. Synthetic model, not a live fault report.', 'analytics')
+        'Model assessment: ' + period + '; not a live fault report.', 'analytics')
       add('model-critical', 'Service-critical model pipes',
         assessments.reduce((total, row) => total + row.service_critical, 0),
         'Stored assessment: ' + period + '. Requires engineering interpretation.', 'analytics')

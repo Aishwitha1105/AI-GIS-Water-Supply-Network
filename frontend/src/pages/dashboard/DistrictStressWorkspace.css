@@ -1,0 +1,55 @@
+.ds-map{height:440px;width:100%;border:1px solid #d5e1e5;border-radius:12px;overflow:hidden;background:#edf5f5}
+.ds-map-key{display:grid;gap:10px}
+.ds-legend{display:flex;flex-wrap:wrap;gap:12px}
+.ds-status{display:inline-flex;align-items:center;gap:5px;font-size:.79rem;font-weight:650;color:#284653}
+.ds-status i{width:11px;height:11px;flex:0 0 11px;border-radius:3px}
+.ds-credit{font-size:.72rem;color:#526b76}
+.ds-near{display:grid;gap:9px;padding:14px;border:1px solid #d9e7e9;border-radius:10px;background:#f5fafb}
+.ds-neighbor{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #c9dde0;border-radius:8px;background:#fff;color:#154b56;font:inherit;text-align:left;cursor:pointer}
+.ds-neighbor span{font-size:.78rem;color:#4d6977}
+.ds-link{background:transparent;border:0;padding:3px;color:#147d85;text-align:left;font:inherit;font-weight:650;cursor:pointer}
+.ds-link[aria-pressed=true]{text-decoration:underline;color:#12384a}
+@media(max-width:600px){.ds-map{height:320px}.ds-neighbor{flex-wrap:wrap}}
+
+/* District boundary map: no WebGL or third-party tiles required. */
+.ds-boundary-map{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  height:auto;
+  overflow:hidden;
+  background:linear-gradient(145deg,#f4fafb,#e5f0f4);
+}
+.ds-boundary-svg{
+  display:block;
+  width:100%;
+  height:clamp(320px,48vw,560px);
+  flex:0 0 auto;
+}
+.ds-boundary-region{
+  stroke:#fff;
+  stroke-width:1.1;
+  stroke-linejoin:round;
+  cursor:pointer;
+  transition:fill-opacity .15s ease;
+}
+.ds-boundary-region:hover{fill-opacity:.78;stroke:#234b5c;stroke-width:1.8}
+.ds-boundary-region:focus-visible{outline:none;stroke:#143b4d;stroke-width:2.5;fill-opacity:.82}
+.ds-map-selection{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 14px;
+  padding:10px 14px;
+  border-top:1px solid #d5e1e5;
+  background:rgba(255,255,255,.74);
+  color:#143b4d;
+  font-weight:650;
+}
+.ds-map-selection small{font-weight:400}
+.ds-map-hint{margin:0;font-size:.83rem;color:#526b76}
+@media(max-width:600px){
+  .ds-boundary-svg{height:clamp(260px,63vw,360px)}
+}
+@media(prefers-reduced-motion:reduce){.ds-boundary-region{transition:none}}

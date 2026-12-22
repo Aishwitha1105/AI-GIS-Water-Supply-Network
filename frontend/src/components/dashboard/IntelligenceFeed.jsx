@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Info, RefreshCw } from 'lucide-react'
+import { ArrowUpRight, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth.js'
 import { createDashboardApi } from '../../api/dashboardApi.js'
 import { buildIntelligenceItems } from '../../features/dashboard/intelligenceFeed.js'
@@ -48,7 +48,7 @@ export default function IntelligenceFeed({ user, modules, title, onSelectModule 
           <RefreshCw size={15} aria-hidden="true" /> Refresh
         </button>
       </div>
-      {state.status === 'loading' && <p role="status" className="ag-feed-message">Loading project records…</p>}
+      {state.status === 'loading' && <p role="status" className="ag-feed-message">Loading summary…</p>}
       {state.status === 'error' && <p role="alert" className="ag-feed-error">{state.message}</p>}
       {state.status === 'success' && <>
         {district && <p className="ag-feed-scope">Service district: {district}</p>}
@@ -66,7 +66,7 @@ export default function IntelligenceFeed({ user, modules, title, onSelectModule 
           </article>)}
         </div>
       </>}
-      <p className="ag-feed-note"><Info size={16} aria-hidden="true" /> Project records and stored model results. No live infrastructure control.</p>
+
     </aside>
   )
 }

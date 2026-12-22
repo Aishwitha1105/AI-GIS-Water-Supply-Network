@@ -1,0 +1,202 @@
+/* Shared dashboard shell. Loaded after the existing layout styles.
+   Keep responsive menu breakpoint aligned with DashboardLayout.jsx (900px). */
+.aquagrid {
+  --ag-navy: #17354c;
+  --ag-teal: #147d85;
+  --ag-muted: #506b7b;
+  --ag-glass: rgba(255,255,255,.66);
+  --ag-border: rgba(255,255,255,.90);
+  --glass-line: rgba(68,121,144,.17);
+  --glass-shadow: 0 9px 30px rgba(35,76,103,.075);
+  grid-template-columns: 242px minmax(0,1fr);
+  align-items: start;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  gap: 22px;
+  padding: 18px 22px;
+  background:
+    radial-gradient(ellipse at 4% 0%, rgba(105,206,209,.36), transparent 48%),
+    radial-gradient(ellipse at 96% 12%, rgba(137,176,229,.30), transparent 50%),
+    radial-gradient(ellipse at 78% 100%, rgba(187,179,225,.23), transparent 48%),
+    #edf4f7;
+  background-attachment: fixed;
+  color: var(--ag-navy);
+}
+.aquagrid.ag-sidebar-closed { grid-template-columns: minmax(0,1fr); }
+.aquagrid .ag-glass,
+.aquagrid .ag-sidebar {
+  border: 1px solid var(--ag-border);
+  background: var(--ag-glass);
+  border-radius: 19px;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(22px) saturate(125%);
+  backdrop-filter: blur(22px) saturate(125%);
+}
+.aquagrid .ag-sidebar {
+  position: sticky;
+  top: 18px;
+  height: calc(100dvh - 36px);
+  max-height: none;
+  min-width: 0;
+  box-sizing: border-box;
+  align-self: start;
+  padding: 15px 12px 12px;
+  gap: 16px;
+  color: var(--ag-navy);
+  overflow: hidden;
+}
+.aquagrid .ag-brand { flex: 0 0 auto; padding: 4px 6px 10px; gap: 9px; align-items: flex-start; }
+.aquagrid .ag-brand-icon {
+  width: 37px; height: 37px; color: #116d79; border-radius: 11px;
+  background: linear-gradient(145deg,#e4f9f7,#c6e4f0);
+  border: 1px solid #fff;
+}
+.aquagrid .ag-brand-copy { min-width: 0; }
+.aquagrid .ag-brand-name { margin: 0; color: var(--ag-navy); font-size: 16px; font-weight: 750; letter-spacing: -.5px; line-height: 1.25; }
+.aquagrid .ag-brand-caption { margin: 5px 0 0; color: var(--ag-muted); font-size: 10.5px; text-transform: none; letter-spacing: 0; line-height: 1.35; }
+.aquagrid .ag-navigation {
+  min-height: 0; width: 100%; flex: 1 1 auto; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 15px; padding: 2px 3px 4px;
+  scrollbar-width: thin; scrollbar-color: #acc8d4 transparent;
+  overscroll-behavior: contain;
+}
+.aquagrid .ag-nav-group { display: grid; gap: 3px; }
+.aquagrid .ag-nav-label { margin: 0 7px 4px; color: #526e7e; font-size: 10px; font-weight: 700; letter-spacing: .65px; text-transform: uppercase; }
+.aquagrid .ag-nav-item {
+  display: flex; box-sizing: border-box; min-height: 38px; padding: 8px 9px;
+  gap: 10px; border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: #365368; text-align: left; cursor: pointer;
+  align-items: center;
+}
+.aquagrid .ag-nav-item::before { content: none; }
+.aquagrid .ag-nav-item > svg { flex: 0 0 18px; color: #527d92; }
+.aquagrid .ag-nav-title { min-width: 0; font-size: 12.5px; font-weight: 540; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+.aquagrid .ag-nav-item:hover:not(:disabled) { background: rgba(224,242,245,.85); border-color: rgba(99,163,172,.14); }
+.aquagrid .ag-nav-item[aria-current="page"] { background: #d7eeee; border-color: #b9e0e0; color: #0e636b; box-shadow: inset 3px 0 0 #147d85; }
+.aquagrid .ag-nav-item[aria-current="page"] > svg { color: #147d85; }
+.aquagrid .ag-nav-item[aria-current="page"] .ag-nav-title { font-weight: 750; }
+.aquagrid .ag-sidebar-footer { flex: 0 0 auto; margin-top: 0; padding-top: 9px; border-color: var(--glass-line); }
+.aquagrid .ag-signout { color: #365368; background: transparent; border: 1px solid transparent; padding: 10px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.aquagrid .ag-signout:hover { background: #f4e8e8; color: #8c3b42; }
+
+.aquagrid .ag-main { gap: 18px; min-width: 0; width: 100%; max-width: 100%; }
+.aquagrid .ag-header {
+  min-height: 68px; padding: 12px 17px; gap: 12px;
+  position: relative; z-index: 5; flex-wrap: wrap;
+  border-radius: 15px; align-items: center;
+}
+.aquagrid .ag-header-leading { min-width: 0; flex: 1 1 260px; gap: 13px; }
+.aquagrid .ag-header-title { font-size: clamp(18px,1.65vw,25px); font-weight: 740; line-height: 1.2; letter-spacing: -.65px; margin: 2px 0 0; overflow-wrap: anywhere; }
+.aquagrid .ag-header-subtitle { color: var(--ag-muted); font-size: 11px; line-height: 1.3; margin: 0; }
+.aquagrid .ag-header-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+.aquagrid .ag-icon-button { background: #ffffff80; border: 1px solid var(--glass-line); border-radius: 10px; cursor: pointer; }
+.aquagrid .ag-profile-button { padding: 2px 0 2px 8px; border-left: 1px solid var(--glass-line); border-radius: 0; cursor: pointer; flex-shrink: 0; }
+.aquagrid .ag-avatar { background: #dbedf0; border-radius: 50%; height: 38px; width: 38px; color: #176c7a; font-size: 14px; }
+.aquagrid .ag-profile-text { max-width: 128px; gap: 2px; }
+.aquagrid .ag-profile-text strong { line-height: 1.3; font-size: 12px; }
+.aquagrid .ag-profile-text small { font-size: 10.5px; }
+.aquagrid .ag-notifications { margin: 0; position: relative; flex-shrink: 0; }
+.aquagrid .ag-notification-toggle,
+.aquagrid .ag-summary-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--glass-line); border-radius: 9px; padding: 8px 10px;
+  background: #ffffff90; color: #286378; min-height: 38px; font: inherit;
+  font-size: 12px; font-weight: 650; cursor: pointer;
+}
+.aquagrid .ag-summary-toggle:hover,
+.aquagrid .ag-notification-toggle:hover { background: #e0f2f4; }
+.aquagrid .ag-summary-toggle[aria-expanded="true"] { background: #d7eeee; border-color: #9ccccc; color: #115f67; }
+.aquagrid .ag-notification-toggle > span:first-of-type:not(.ag-notification-count):not(.ag-notification-warning) { display: none; }
+.aquagrid .ag-notification-count { min-width: 18px; min-height: 18px; padding: 1px 4px; font-size: 10px; }
+.aquagrid .ag-notification-panel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 30;
+  width: min(440px,calc(100vw - 44px)); max-width: none;
+  border: 1px solid #c5dce4; background: #f8fcfd; box-shadow: 0 16px 45px #234c6c26; border-radius: 15px;
+}
+.aquagrid .ag-sidebar :is(.ag-nav-item,.ag-signout,.ag-nav-close):focus-visible,
+.aquagrid :is(.ag-icon-button,.ag-profile-button,.ag-summary-toggle,.ag-notification-toggle):focus-visible {
+  outline: 2px solid #096c80; outline-offset: 2px;
+}
+.aquagrid .ag-workspace,
+.aquagrid .ag-workspace.ag-intelligence-closed { grid-template-columns: minmax(0,1fr); align-items: start; gap: 15px; width: 100%; min-width: 0; }
+.aquagrid .ag-workspace > :is(.ag-board,.ag-intelligence-panel) { grid-column: 1; grid-row: auto; min-width: 0; }
+.aquagrid .ag-board { border-radius: 18px; }
+.aquagrid .ag-board-content { padding: clamp(14px,1.7vw,23px); gap: 16px; grid-template-columns: minmax(0,1fr); }
+.aquagrid .ag-feed { padding: 15px 18px; }
+.aquagrid .ag-feed .ag-intelligence-items { grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 9px; margin-top: 11px; }
+.aquagrid .ag-feed-item { border: 1px solid var(--glass-line); background: #ffffff80; border-radius: 11px; }
+.aquagrid .ag-feed-header h2 { font-size: 17px; }
+
+/* Overview: network first; operational metrics and workflow panels below. */
+.aquagrid .ov-root { gap: 15px; }
+.aquagrid .ov-head h2 { font-size: clamp(21px,2.1vw,29px); font-weight: 750; letter-spacing: -.8px; line-height: 1.2; }
+.aquagrid .ov-head .ov-muted { font-size: 11.5px; }
+.aquagrid .ov-scope { color: #456779; font-size: 12px; }
+.aquagrid .ov-metric, .aquagrid .ov-card {
+  border: 1px solid #ffffffec; background: rgba(255,255,255,.68); border-radius: 14px;
+  box-shadow: 0 3px 15px #244d6610; padding: 15px;
+}
+.aquagrid .ov-model {
+  padding: clamp(16px,2vw,26px); gap: 12px;
+  background: linear-gradient(120deg,#e4f6f4c9,#e0eaf6db);
+  border: 1px solid #fffffff0;
+}
+.aquagrid .ov-model > .ov-section-head:first-child h3 { font-size: 21px; font-weight: 730; letter-spacing: -.5px; }
+.aquagrid .ov-model > .ov-assets { gap: 8px; grid-template-columns: repeat(auto-fit,minmax(min(100%,100px),1fr)); }
+.aquagrid .ov-model > .ov-assets > div { background: rgba(255,255,255,.65); border: 1px solid #ffffffed; border-radius: 10px; padding: 12px; }
+.aquagrid .ov-model > .ov-assets dd { font-size: clamp(21px,2vw,31px); letter-spacing: -.7px; color: #163e56; line-height: 1.2; }
+.aquagrid .ov-assessment { background: #ffffff80; border-color: white; border-radius: 11px; }
+.aquagrid .ov-assessment .ov-assets > div { background: #edf4f6; }
+.aquagrid .ov-assessment .ov-assets > div:last-child { background: #f8e9e7; }
+.aquagrid .ov-assessment .ov-assets > div:last-child dd { color: #903d37; }
+.aquagrid .ov-metrics { gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,164px),1fr)); }
+.aquagrid .ov-metric-icon { box-sizing: content-box; padding: 7px; background: #dceef2; color: #166d7c; border-radius: 9px; }
+.aquagrid .ov-metric > strong { font-size: clamp(26px,2.4vw,35px); letter-spacing: -.8px; }
+.aquagrid .ov-metric > span { font-size: 12px; }
+.aquagrid .ov-metric p { font-size: 11px; }
+.aquagrid .ov-metric .ov-inline { padding-top: 7px; font-size: 11px; }
+.aquagrid .ov-card h3 { color: #17384e; font-size: 16px; font-weight: 720; }
+.aquagrid .ov-pair { gap: 12px; }
+.aquagrid .ov-links button { background: #ffffff80; border-color: #d4e5e9; border-radius: 10px; padding: 12px; }
+.aquagrid .ov-links button:hover { background: #e4f3f4; }
+.aquagrid .ov-refresh { background: #ffffffb0; border-color: var(--glass-line); }
+.aquagrid .ov-refresh:hover:not(:disabled) { background: #e1f2f3; }
+
+/* Keep the actual analytical workspaces intact; only refine the outer shell. */
+@media (max-width: 900px) {
+  .aquagrid,.aquagrid.ag-sidebar-closed { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 12px; background-attachment: scroll; }
+  .aquagrid .ag-main { gap: 12px; }
+  .aquagrid .ag-header { padding: 10px 12px; gap: 9px; }
+  .aquagrid .ag-header-leading { flex-basis: 210px; }
+  .aquagrid .ag-header-actions { gap: 7px; }
+  .aquagrid .ag-profile-text { display: none; }
+  .aquagrid .ag-icon-button, .aquagrid .ag-summary-toggle, .aquagrid .ag-notification-toggle { min-width: 44px; min-height: 44px; }
+  .aquagrid .ag-sidebar-compact { position: static; height: auto; max-height: min(70dvh, 590px); padding: 12px; gap: 10px; }
+  .aquagrid .ag-sidebar-compact .ag-brand { justify-content: flex-start; flex-wrap: nowrap; }
+  .aquagrid .ag-sidebar-compact .ag-brand-copy { flex: 1; }
+  .aquagrid .ag-sidebar-compact .ag-nav-item { min-height: 44px; padding: 8px 11px; }
+  .aquagrid .ag-nav-close { flex: 0 0 44px; min-height: 44px; display: grid; place-items: center; padding: 0; color: #246779; background: #ffffffa0; border: 1px solid var(--glass-line); }
+  .aquagrid .ag-sidebar-compact .ag-navigation { gap: 12px; }
+  .aquagrid .ag-board-content { padding: 13px; }
+}
+@media (max-width: 580px) {
+  .aquagrid { padding: 9px; }
+  .aquagrid .ag-header-leading { flex-basis: 100%; }
+  .aquagrid .ag-header-actions { width: 100%; justify-content: flex-end; }
+  .aquagrid .ag-profile-button { margin-left: auto; }
+  .aquagrid .ag-notifications { position: static; }
+  .aquagrid .ag-notification-panel { top: calc(100% + 8px); right: 0; width: 100%; }
+  .aquagrid .ag-board-content { padding: 11px; }
+  .aquagrid .ov-metrics,.aquagrid .ov-model > .ov-assets { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .aquagrid .ov-model { padding: 14px; }
+  .aquagrid .ov-metric { padding: 11px; }
+  .aquagrid .ov-metric > span { line-height: 1.4; }
+  .aquagrid .ov-head { align-items: flex-start; }
+  .aquagrid .ov-pair,.aquagrid .ov-links { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aquagrid *, .aquagrid *::before, .aquagrid *::after { transition: none !important; animation: none !important; }
+}
