@@ -1,9 +1,10 @@
-
 import { useEffect, useRef, useState } from 'react'
 
 import { TomTomConfig } from '@tomtom-org/maps-sdk/core'
 import { TomTomMap } from '@tomtom-org/maps-sdk/map'
 import { NavigationControl } from 'maplibre-gl'
+import RegionalModelOverlay from './RegionalModelOverlay.jsx'
+import { pickModelAsset } from '../../features/regional/regionalModelOverlay.js'
 
 import {
   REGIONAL_MAP_CONFIG,
@@ -34,6 +35,8 @@ export default function RegionalMap({
   const [attempt, setAttempt] = useState(0)
   const [showDistricts, setShowDistricts] = useState(true)
   const [showStations, setShowStations] = useState(true)
+  const [showModel, setShowModel] = useState(false)
+  const districtFeature = selectedDistrict ? findDistrictFeature(boundaries, selectedDistrict) : null
   const [selectedStations, setSelectedStations] = useState([])
 
   useEffect(() => {
@@ -229,6 +232,7 @@ useEffect(() => {
     if (!map || status !== 'ready') return
 
     function handleClick(event) {
+      if (pickModelAsset(map, event.point)) return
       const layers = []
 
       if (showStations) {
@@ -326,7 +330,7 @@ useEffect(() => {
       <div className="rg-section-heading">
         <div>
           <h3>Telangana geographical map</h3>
-          <p>District boundaries and water resource stations</p>
+          <p>District boundaries, water resource stations and modeled infrastructure</p>
         </div>
 
         <button
@@ -362,7 +366,20 @@ useEffect(() => {
           />
           Water stations
         </label>
+        <label>
+          <input type="checkbox" checked={showModel}
+            onChange={event => setShowModel(event.target.checked)} />
+          Illustrative water network
+        </label>
       </div>
+
+      {showModel && !districtFeature && (
+        <p className="rg-note">Select a district with a mapped boundary to display the illustrative network.</p>
+      )}
+      {showModel && districtFeature && status === 'ready' && (
+        <RegionalModelOverlay key={selectedDistrict} mapRef={mapRef}
+          districtFeature={districtFeature} districtName={selectedDistrict} />
+      )}
 
       <div className="rg-map-frame">
         <div
@@ -370,6 +387,10 @@ useEffect(() => {
           className="rg-map-canvas"
           aria-label="Interactive Telangana geographical map"
         />
+
+        {showModel && districtFeature && status === 'ready' && (
+          <div className="rg-model-map-label">Illustrative network · {selectedDistrict}</div>
+        )}
 
         {status !== 'ready' && (
           <div className="rg-map-overlay" role="status">
@@ -435,10 +456,9 @@ useEffect(() => {
       )}
 
       <p className="rg-note">
-        Map colours indicate geographical selection,
-        not water scarcity or risk. Station locations
-        represent historical resource records, not live
-        sensor connectivity.
+        District colours indicate geographical selection. Water stations
+        show historical resource locations. {showModel &&
+          'Illustrative network colours describe the modeled assets, not actual district infrastructure.'}
       </p>
     </section>
   )
